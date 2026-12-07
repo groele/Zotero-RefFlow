@@ -4,8 +4,15 @@
   "capturedAt": "2026-11-06",
   "debtCleared": true,
   "note": "RefFlow source architecture fully compliant with §5.9. All 108 source files in src/ strictly <= 360 lines. Historical debt cleared; baseline freeze table is now empty.",
-  "lastReleasedVersion": "17.3.0",
+  "lastReleasedVersion": "17.3.1",
   "splitHistory": [
+    {
+      "version": "17.3.1",
+      "date": "2026-12-07",
+      "resolved": [
+        "Visual Polish: Tightened SVG viewBox on reference-sidenav.svg and reference.svg to maximize optical fill (~95%) inside 20x20 and 16x16 pixel frames"
+      ]
+    },
     {
       "version": "17.3.0",
       "date": "2026-12-07",

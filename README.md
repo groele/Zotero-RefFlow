@@ -1,3 +1,5 @@
+> **17.3.1** 放大侧边栏与标题栏参考文献 SVG 图标的画布占比（收紧 `viewBox` 至 `95%` 满框视觉比例），在 `20×20` 与 `16×16` 像素框内更清晰饱满。[版本说明](docs/releases/v17.3.1.md)。
+
 > **17.3.0** 系统升级科研发现与阅读闭环：新增侧栏分段模式切换栏、未缓存引导卡片与文献全景洞察抽屉（入库占比、年代分布直方图、核心期刊/高频作者一键过滤）；新增正文引用语境摘要提取与 PDF 阅读器划词引文速览卡片；支持本地 PDF 参考文献无损批量在线指标补全（被引次数/OA/DOI）、多文献共同施引前沿追踪、双引号短语及高阶学术检索语法（`venue:`、`doi:`、`mentions:`、`retracted:`），升级引证图谱滚轮缩放/智能标签/邻域高亮与悬停按需加载摘要，并修复长列表虚拟滚动徽标重绑定。[版本说明](docs/releases/v17.3.0.md)。
 
 > **17.2.2** 参考文献编号改为无边框纯文字排版（未入库深灰、已入库与悬停主题蓝），去除方括号外层的灰色底块与描边，收紧左侧编号列宽以留出更多标题与期刊展示空间。[版本说明](docs/releases/v17.2.2.md)。
@@ -30,7 +32,7 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![当前版本](https://img.shields.io/badge/version-17.3.0-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.3.0) · [下载 XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.0/zotero-refflow.xpi) · [问题反馈](https://github.com/groele/Zotero-RefFlow/issues)
+[![当前版本](https://img.shields.io/badge/version-17.3.1-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.3.1) · [下载 XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.1/zotero-refflow.xpi) · [问题反馈](https://github.com/groele/Zotero-RefFlow/issues)
 
 [产品定位](#overview) · [安装与更新](#installation) · [快速开始](#quick-start) · [核心功能](#features) · [设置与使用](#settings) · [数据、同步与外部服务](#data) · [兼容性与验证范围](#compatibility) · [常见问题](#troubleshooting) · [开发与详细文档](#development) · [系列产品](#series) · [项目来源与许可](#license)
 
@@ -46,7 +48,7 @@
 
 ## 安装与更新
 
-1. 下载 [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.0/zotero-refflow.xpi)（插件版本 **17.3.0**）。不要安装 Source code ZIP。
+1. 下载 [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.1/zotero-refflow.xpi)（插件版本 **17.3.1**）。不要安装 Source code ZIP。
 2. 在 Zotero 打开 **工具 → 插件／附加组件**，从齿轮菜单选择 **从文件安装插件**。
 3. 选择 XPI，完成安装；按提示重启 Zotero。
 
@@ -97,7 +99,7 @@
 
 | 项目 | 范围 |
 |---|---|
-| 当前插件版本 | 17.3.0 |
+| 当前插件版本 | 17.3.1 |
 | 清单声明的 Zotero 范围 | `10.0` 至 `12.*` |
 | 当前说明 | 419 项单元测试和 10 项架构守卫全部通过。全仓 108 个源码模块均符合 360 行限制。 |
 
