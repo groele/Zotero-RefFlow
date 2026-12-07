@@ -25,6 +25,7 @@ import {
   registerReferenceItemPane
 } from "./referencePaneDOM";
 import { bindReferenceSidenavClick } from "./referenceSidenavTrigger";
+import { registerReaderCitationPopup } from "./readerCitationPopup";
 import {
   getPdfAttachment,
   getPdfCacheSignature
@@ -46,6 +47,7 @@ export default class Views {
   private cacheMaintenance = new CacheMaintenance(this.storage);
   private paneID?: string;
   private notifierID?: string;
+  private unregisterReaderPopup?: () => void;
   private disposed = false;
   private panes = new Set<HTMLElement>();
   private libraryTimer?: ReturnType<typeof globalThis.setTimeout>;
@@ -142,6 +144,7 @@ export default class Views {
 
   public async onInit() {
     this.registerReferenceItemPane();
+    this.unregisterReaderPopup = registerReaderCitationPopup(this);
     this.notifierID = Zotero.Notifier.registerObserver({
       notify: (_event: any, _type: any, ids: any[], extra: any) => {
         if (this.disposed) return;
@@ -206,6 +209,8 @@ export default class Views {
     this.notifierID = this.paneID = undefined;
     if (notifierID) cleanupSync(() => Zotero.Notifier.unregisterObserver(notifierID));
     if (paneID) cleanupSync(() => Zotero.ItemPaneManager.unregisterSection(paneID));
+    cleanupSync(() => this.unregisterReaderPopup?.());
+    this.unregisterReaderPopup = undefined;
     cleanupSync(() => this.cacheMaintenance.dispose());
     await cleanupAsync(() => this.storage.dispose());
     const enumerator = (globalThis as any).Services?.wm?.getEnumerator?.("");
@@ -315,11 +320,14 @@ export default class Views {
     position: string,
     idText?: string,
     localOnly: boolean = false,
-    win: Window = window
+    win: Window = window,
+    parentItem?: Zotero.Item
   ) {
     return showReferenceTipUI(refRect, reference, position, idText, localOnly, win, {
       utils: this.utils,
-      tips: this.tips
+      tips: this.tips,
+      views: this,
+      parentItem
     });
   }
 }

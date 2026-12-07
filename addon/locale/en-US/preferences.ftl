@@ -227,3 +227,11 @@ numfmt-custom =
     .label = Custom template…
 pref-number-custom = Custom numbering template
 desc-number-custom = Active when "Custom template" is selected. Use { "{n}" } for the index or { "{0n}" } for zero-padded digits (e.g. [{ "{n}" }], Ref-{ "{0n}" }).
+
+pref-auto-enrich-pdf =
+    .label = Automatically backfill citation counts and OA status via batched DOI lookup after PDF extraction
+desc-auto-enrich-pdf = Preserves exact PDF reference numbering while hydrating metrics in a single batch request; when off, use the Enrich button on demand.
+pref-reader-selection-popup =
+    .label = Show inline RefFlow citation preview card when selecting citations in the PDF Reader
+pref-tip-auto-abstract =
+    .label = Automatically fetch online abstract when hovering unimported sidebar cards

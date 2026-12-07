@@ -1,3 +1,7 @@
+> **17.3.0** 系统升级科研发现与阅读闭环：新增侧栏分段模式切换栏、未缓存引导卡片与文献全景洞察抽屉（入库占比、年代分布直方图、核心期刊/高频作者一键过滤）；新增正文引用语境摘要提取与 PDF 阅读器划词引文速览卡片；支持本地 PDF 参考文献无损批量在线指标补全（被引次数/OA/DOI）、多文献共同施引前沿追踪、双引号短语及高阶学术检索语法（`venue:`、`doi:`、`mentions:`、`retracted:`），升级引证图谱滚轮缩放/智能标签/邻域高亮与悬停按需加载摘要，并修复长列表虚拟滚动徽标重绑定。[版本说明](docs/releases/v17.3.0.md)。
+
+> **17.2.2** 参考文献编号改为无边框纯文字排版（未入库深灰、已入库与悬停主题蓝），去除方括号外层的灰色底块与描边，收紧左侧编号列宽以留出更多标题与期刊展示空间。[版本说明](docs/releases/v17.2.2.md)。
+
 > **17.2.1** 精修侧栏排版与 Zotero 10 原生微质感：消除编号独立成行留白、消除 OA 徽标与筛选按钮的原生高度膨胀、收起态「来源与完整性」去粗边框，并优化卡片标题字重与细腻分隔线。[版本说明](docs/releases/v17.2.1.md)。
 
 > **17.2.0** 全面升级 Zotero 10 原生视觉与效率体验：卡片智能去重与三档密度（紧凑/标准/详细）、原生深浅色浮窗主题、文库批量 SQL 预热索引、结构化高级搜索（year:/cited:/oa:/inlib:/author:）、文中引用频次与未入库优先排序，以及支持 Author-Year 的正文引文循环跳转。[版本说明](docs/releases/v17.2.0.md)。
@@ -26,7 +30,7 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![当前版本](https://img.shields.io/badge/version-17.2.1-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.2.1) · [下载 XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.2.1/zotero-refflow.xpi) · [问题反馈](https://github.com/groele/Zotero-RefFlow/issues)
+[![当前版本](https://img.shields.io/badge/version-17.3.0-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.3.0) · [下载 XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.0/zotero-refflow.xpi) · [问题反馈](https://github.com/groele/Zotero-RefFlow/issues)
 
 [产品定位](#overview) · [安装与更新](#installation) · [快速开始](#quick-start) · [核心功能](#features) · [设置与使用](#settings) · [数据、同步与外部服务](#data) · [兼容性与验证范围](#compatibility) · [常见问题](#troubleshooting) · [开发与详细文档](#development) · [系列产品](#series) · [项目来源与许可](#license)
 
@@ -42,7 +46,7 @@
 
 ## 安装与更新
 
-1. 下载 [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.2.1/zotero-refflow.xpi)（插件版本 **17.2.1**）。不要安装 Source code ZIP。
+1. 下载 [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.0/zotero-refflow.xpi)（插件版本 **17.3.0**）。不要安装 Source code ZIP。
 2. 在 Zotero 打开 **工具 → 插件／附加组件**，从齿轮菜单选择 **从文件安装插件**。
 3. 选择 XPI，完成安装；按提示重启 Zotero。
 
@@ -93,9 +97,9 @@
 
 | 项目 | 范围 |
 |---|---|
-| 当前插件版本 | 17.2.1 |
+| 当前插件版本 | 17.3.0 |
 | 清单声明的 Zotero 范围 | `10.0` 至 `12.*` |
-| 当前说明 | 419 项单元测试和 10 项架构守卫全部通过。全仓 101 个源码模块均符合 360 行限制。 |
+| 当前说明 | 419 项单元测试和 10 项架构守卫全部通过。全仓 108 个源码模块均符合 360 行限制。 |
 
 插件版本与 Zotero 版本分别管理。兼容声明不等于已验证所有宿主、系统和外部服务；本轮仅验证上述定向行为，未覆盖所有业务流程或主环境安装。
 

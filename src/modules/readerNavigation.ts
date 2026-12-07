@@ -1,10 +1,12 @@
 import type Views from "./views";
 import type { ExtractedReference, ReferenceTextLine } from "./referenceExtractor";
 import { isBibliographyHeading } from "./referenceExtractor";
+import { buildMentionSnippet, type CitationContextSnippet } from "./citationContext";
 
 export interface InTextMentionInfo {
   count: number;
   pages: number[];
+  contexts: CitationContextSnippet[];
 }
 
 export interface MentionCandidate {
@@ -25,21 +27,34 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function recordMention(map: Map<number, InTextMentionInfo>, idx: number, page?: number): void {
+function recordMention(
+  map: Map<number, InTextMentionInfo>,
+  idx: number,
+  bodyLines: ReferenceTextLine[],
+  lineIdx: number,
+  matchOffset = 0,
+): void {
+  const page = bodyLines[lineIdx]?.page;
   let entry = map.get(idx);
   if (!entry) {
-    entry = { count: 0, pages: [] };
+    entry = { count: 0, pages: [], contexts: [] };
     map.set(idx, entry);
   }
   entry.count++;
   if (Number.isSafeInteger(page) && page! >= 1 && !entry.pages.includes(page!) && entry.pages.length < 30) {
     entry.pages.push(page!);
   }
+  if (entry.contexts.length < 5) {
+    const ctx = buildMentionSnippet(bodyLines, lineIdx, matchOffset);
+    if (ctx && !entry.contexts.some((c) => c.page === ctx.page && c.snippet === ctx.snippet)) {
+      entry.contexts.push(ctx);
+    }
+  }
 }
 
 /**
- * Collects in-text citation mention counts and page locations for both
- * bracket-numbered ([1], [2-5]) and Author-Year (Vaswani et al., 2017) papers.
+ * Collects in-text citation mention counts, page locations, and sentence-level context snippets
+ * for both bracket-numbered ([1], [2-5]) and Author-Year (Vaswani et al., 2017) papers.
  */
 export function collectInTextMentions(
   lines: ReferenceTextLine[],
@@ -63,19 +78,21 @@ export function collectInTextMentions(
 
   if (numToIndex.size > 0) {
     const bracketPattern = /(?:\[|［)(\d{1,3}(?:\s*[,，;；\-–—]\s*\d{1,3})*)(?:\]|］)/g;
-    for (const line of bodyLines) {
+    for (let lineIdx = 0; lineIdx < bodyLines.length; lineIdx++) {
+      const line = bodyLines[lineIdx];
       for (const match of line.text.matchAll(bracketPattern)) {
         const inner = match[1];
+        const offset = match.index ?? 0;
         for (const part of inner.split(/[,，;；]/)) {
           const range = part.trim().split(/[\-–—]/).map((s) => Number(s.trim()));
           if (range.length === 2 && Number.isInteger(range[0]) && Number.isInteger(range[1]) && range[1] >= range[0] && range[1] - range[0] <= 25) {
             for (let n = range[0]; n <= range[1]; n++) {
               const idx = numToIndex.get(n);
-              if (idx !== undefined) recordMention(result, idx, line.page);
+              if (idx !== undefined) recordMention(result, idx, bodyLines, lineIdx, offset);
             }
           } else if (range.length === 1 && Number.isInteger(range[0])) {
             const idx = numToIndex.get(range[0]);
-            if (idx !== undefined) recordMention(result, idx, line.page);
+            if (idx !== undefined) recordMention(result, idx, bodyLines, lineIdx, offset);
           }
         }
       }
@@ -95,12 +112,14 @@ export function collectInTextMentions(
       authorYearEntries.push({ idx: i, pattern });
     }
     if (authorYearEntries.length) {
-      for (const line of bodyLines) {
+      for (let lineIdx = 0; lineIdx < bodyLines.length; lineIdx++) {
+        const line = bodyLines[lineIdx];
         if (!/(?:19|20)\d{2}/.test(line.text)) continue;
         for (const { idx, pattern } of authorYearEntries) {
           pattern.lastIndex = 0;
-          while (pattern.exec(line.text) !== null) {
-            recordMention(result, idx, line.page);
+          let m: RegExpExecArray | null;
+          while ((m = pattern.exec(line.text)) !== null) {
+            recordMention(result, idx, bodyLines, lineIdx, m.index ?? 0);
           }
         }
       }

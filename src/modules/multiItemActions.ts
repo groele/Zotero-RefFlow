@@ -2,9 +2,10 @@ import { config } from "../../package.json";
 import { getString } from "../utils/locale";
 import type Views from "./views";
 import { cacheReferenceResult } from "./referenceCache";
-import { computeSharedReferences, type SourceReferenceList } from "./coCitation";
+import { computeSharedReferences, computeCommonCitingWorks, type SourceReferenceList } from "./coCitation";
 import { openCoCitationDialog } from "./coCitationDialog";
 import { smartReferences } from "./referencePipeline";
+import { fetchNeighborhoodReferences } from "./referenceNeighborhood";
 import { buildRetrievalSignature, readPaneCachedReferences } from "./referenceSourceFetchers";
 
 const MENU_ID = `${config.addonRef}-multi-item-menu`;
@@ -42,6 +43,21 @@ async function loadOrFetchReferences(
     await views.storage.set(item, "auto", cacheReferenceResult(result, sig));
   }
   return result?.references || [];
+}
+
+async function loadOrFetchCitations(
+  views: Views,
+  item: Zotero.Item,
+  signal: AbortSignal,
+  label: HTMLElement,
+): Promise<ItemBaseInfo[]> {
+  const task = {
+    signal,
+    isCurrent: () => !signal.aborted && !views.isDisposed(),
+  };
+  const sig = await buildRetrievalSignature(views, item, "Citations", undefined);
+  const fetched = await fetchNeighborhoodReferences(views, item, "Citations", sig, true, task as any, label, false);
+  return fetched?.references || [];
 }
 
 async function runBatchPrefetch(views: Views, win: Window): Promise<void> {
@@ -106,6 +122,7 @@ async function runSharedReferences(views: Views, win: Window): Promise<void> {
         const refs = await loadOrFetchReferences(views, item, controller.signal, dummyLabel);
         sources.push({ itemID: item.id, title: String(item.getField("title") || ""), references: refs });
       } catch (err) {
+        sources.push({ itemID: item.id, title: String(item.getField("title") || ""), references: [] });
         ztoolkit.log("Co-citation fetch failed for item", err);
       }
     }
@@ -114,7 +131,42 @@ async function runSharedReferences(views: Views, win: Window): Promise<void> {
   }
   if (views.isDisposed() || win.closed) return;
   const entries = computeSharedReferences(sources, 2);
-  openCoCitationDialog(views, win, items, entries);
+  await openCoCitationDialog(views, win, items, entries, "references");
+}
+
+async function runCommonCitingWorks(views: Views, win: Window): Promise<void> {
+  const items = getSelectedRegularItems(win).slice(0, 8);
+  if (items.length < 2) return;
+  const controller = new AbortController();
+  const progress = new ztoolkit.ProgressWindow(getString("multi-common-citing-title") || "RefFlow Common Citing Works");
+  progress.createLine({ text: `0 / ${items.length}`, progress: 0 }).show();
+  const dummyLabel = win.document.createElement("span");
+  const sources: SourceReferenceList[] = [];
+  try {
+    for (let i = 0; i < items.length; i++) {
+      if (views.isDisposed() || win.closed) {
+        controller.abort();
+        break;
+      }
+      const item = items[i];
+      progress.changeLine({
+        text: `${i + 1} / ${items.length} · ${String(item.getField("title") || "").slice(0, 40)}`,
+        progress: Math.round(((i + 1) / items.length) * 100),
+      });
+      try {
+        const citing = await loadOrFetchCitations(views, item, controller.signal, dummyLabel);
+        sources.push({ itemID: item.id, title: String(item.getField("title") || ""), references: citing });
+      } catch (err) {
+        sources.push({ itemID: item.id, title: String(item.getField("title") || ""), references: [] });
+        ztoolkit.log("Common citing works fetch failed for item", err);
+      }
+    }
+  } finally {
+    progress.startCloseTimer(1500);
+  }
+  if (views.isDisposed() || win.closed) return;
+  const entries = computeCommonCitingWorks(sources, 2);
+  await openCoCitationDialog(views, win, items, entries, "citing");
 }
 
 export function attachMultiItemMenu(views: Views, win: Window): () => void {
@@ -137,7 +189,11 @@ export function attachMultiItemMenu(views: Views, win: Window): () => void {
   cociteItem.setAttribute("label", getString("multi-menu-cocite") || "Find Shared References (Co-Citations)");
   cociteItem.addEventListener("command", () => { void runSharedReferences(views, win); }, { signal: controller.signal });
 
-  popup.append(prefetchItem, cociteItem);
+  const commonCitingItem = doc.createXULElement("menuitem");
+  commonCitingItem.setAttribute("label", getString("multi-menu-common-citing") || "Find Common Citing Works (Frontier)");
+  commonCitingItem.addEventListener("command", () => { void runCommonCitingWorks(views, win); }, { signal: controller.signal });
+
+  popup.append(prefetchItem, cociteItem, commonCitingItem);
   menu.append(popup);
   itemMenu.append(menu);
 

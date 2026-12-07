@@ -38,6 +38,12 @@ declare type Box = {
   bottom: number;
 }
   
+declare type CitationMentionContext = {
+  page: number;
+  y?: number;
+  snippet: string;
+};
+
 declare type ItemBaseInfo = {
   identifiers: {
     DOI?: string;
@@ -56,6 +62,8 @@ declare type ItemBaseInfo = {
   number?: number;
   mentionCount?: number;
   mentionPages?: number[];
+  mentionContexts?: CitationMentionContext[];
+  enriched?: boolean;
   sources?: string[];
   confidence?: number;
   isOA?: boolean;

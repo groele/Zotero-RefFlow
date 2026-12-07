@@ -227,3 +227,11 @@ numfmt-custom =
     .label = 自定义模板…
 pref-number-custom = 自定义编号模板
 desc-number-custom = 选择“自定义模板”时生效。支持 { "{n}" }（原始序号）与 { "{0n}" }（两位补零），例如 [{ "{n}" }]、Ref-{ "{0n}" }。
+
+pref-auto-enrich-pdf =
+    .label = 解析本地 PDF 参考文献后，自动通过单次批量 DOI 请求补全被引次数与 OA 状态
+desc-auto-enrich-pdf = 严格保留 PDF 原始编号与顺序不变；关闭时仍可随时点击侧栏顶部的“✨ 补全”按钮按需获取。
+pref-reader-selection-popup =
+    .label = 在 PDF 阅读器正文中划选引文时，显示 RefFlow 引文速览与侧栏定位卡片
+pref-tip-auto-abstract =
+    .label = 侧栏悬停未入库文献标题时自动联网加载摘要（关闭时提供一键按需加载按钮）

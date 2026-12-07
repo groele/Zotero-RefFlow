@@ -6,15 +6,18 @@ import BatchImporter from "./batchImporter";
 import Views from "./views";
 import { addReferencePaneStyles } from "./referencePaneStyles";
 import { fetchUnloadedReferences, shouldLoadReferenceCache } from "./referenceSidenavTrigger";
+import { mountReferenceSidebarChrome } from "./referenceModeBar";
 
 /**
  * Synchronizes the visibility of the cancel button depending on active fetch or import tasks.
  */
 export function syncCancelButton(views: Views, body: Element): void {
   const cancel = body.querySelector<HTMLElement>("#refflow-cancel");
-  if (!cancel) return;
-  const itemID = Number(body.getAttribute("data-refflow-item-id"));
-  cancel.hidden = !body.hasAttribute("aria-busy") && !(views.getPendingImports().get(body)?.get(itemID));
+  if (cancel) {
+    const itemID = Number(body.getAttribute("data-refflow-item-id"));
+    cancel.hidden = !body.hasAttribute("aria-busy") && !(views.getPendingImports().get(body)?.get(itemID));
+  }
+  (body as any)._syncChrome?.();
 }
 
 /**
@@ -44,6 +47,7 @@ export function resetReferencePane(views: Views, body: Element): void {
   body.querySelectorAll("button").forEach((button) => { (button as HTMLButtonElement).disabled = false; });
   const cancel = body.querySelector("#refflow-cancel") as HTMLElement;
   if (cancel) syncCancelButton(views, body);
+  else (body as any)._syncChrome?.();
 }
 
 /**
@@ -262,11 +266,12 @@ export function registerReferenceItemPane(views: Views): string | undefined {
       grid.style.overflowY = "auto";
       grid.style.display = "flex";
       grid.style.flexDirection = "column";
-      body.append(searchWrap, sourceDetails, grid);
+      mountReferenceSidebarChrome(views, body as HTMLElement, searchWrap, search, sourceDetails, grid, () => resetReferencePane(views, body));
       (body as any)._cards?.dispose();
       (body as any)._cards = new ReferenceCards(views, body, grid, search, getString("cards-list-name"));
       (body as any)._setL10nArgs = setL10nArgs;
       setL10nArgs(JSON.stringify({ count: 0 }));
+      (body as any)._syncChrome?.();
     },
     onAsyncRender: async ({ body, item }) => {
       const parent = item?.parentItem || item;

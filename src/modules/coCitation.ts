@@ -12,6 +12,7 @@ export interface SharedReferenceEntry {
   citedByCount: number;
   citedByItemIDs: number[];
   citedByTitles: string[];
+  seedIndices: number[];
 }
 
 function mergeReference(base: ItemBaseInfo, incoming: ItemBaseInfo): ItemBaseInfo {
@@ -49,7 +50,8 @@ export function computeSharedReferences(
   const threshold = Math.max(2, minCount);
   const map = new Map<string, SharedReferenceEntry>();
 
-  for (const source of sources) {
+  for (let sIdx = 0; sIdx < sources.length; sIdx++) {
+    const source = sources[sIdx];
     const seenInPaper = new Set<string>();
     for (const ref of source.references || []) {
       const id = workIdentity(ref);
@@ -62,6 +64,7 @@ export function computeSharedReferences(
         existing.citedByCount++;
         existing.citedByItemIDs.push(source.itemID);
         existing.citedByTitles.push(source.title);
+        existing.seedIndices.push(sIdx + 1);
       } else {
         map.set(id, {
           identity: id,
@@ -69,6 +72,7 @@ export function computeSharedReferences(
           citedByCount: 1,
           citedByItemIDs: [source.itemID],
           citedByTitles: [source.title],
+          seedIndices: [sIdx + 1],
         });
       }
     }
@@ -82,4 +86,20 @@ export function computeSharedReferences(
       if (citedDiff !== 0) return citedDiff;
       return Number(b.reference.year || 0) - Number(a.reference.year || 0);
     });
+}
+
+/**
+ * Aggregates citing works across multiple seed papers to discover frontier papers
+ * that cite at least `minCount` of the selected works, prioritizing overlap then recency.
+ */
+export function computeCommonCitingWorks(
+  seedCitationLists: SourceReferenceList[],
+  minCount = 2,
+): SharedReferenceEntry[] {
+  return computeSharedReferences(seedCitationLists, minCount).sort((a, b) => {
+    if (b.citedByCount !== a.citedByCount) return b.citedByCount - a.citedByCount;
+    const yearDiff = Number(b.reference.year || 0) - Number(a.reference.year || 0);
+    if (yearDiff !== 0) return yearDiff;
+    return Number((b.reference as any).citationCount || 0) - Number((a.reference as any).citationCount || 0);
+  });
 }

@@ -7,7 +7,12 @@ import { JournalCommitPendingError, JournalUnavailableError } from "./batchJourn
 import { importFailureText, importErrorText, importSummaryText } from "./importErrors";
 import { navigateToPdfReference } from "./readerNavigation";
 import type BatchResults from "./batchResults";
-import { appendCardMetadataBadges, formatReferenceNumber, shouldShowRawCitationText } from "./referenceCardBadges";
+import {
+  appendCardMetadataBadges,
+  formatReferenceNumber,
+  shouldShowRawCitationText,
+  syncDetailedContextPreview,
+} from "./referenceCardBadges";
 
 export interface CardRowContext {
   views: Views;
@@ -234,8 +239,9 @@ export function createReferenceCardRow(
             { ...live, primaryVenue: live.publicationVenue, identifiers: live.identifiers || {} } as any,
             "left",
             live.identifiers?.DOI,
-            true,
+            Zotero.Prefs.get(`${config.addonRef}.tipAutoFetchAbstract`) !== true,
             ctx.body.ownerDocument.defaultView!,
+            ctx.parent(),
           ),
         );
       }, Math.max(100, Math.min(2000, Number(Zotero.Prefs.get(`${config.addonRef}.showTipAfterMillisecond`)) || 233))),
@@ -264,6 +270,7 @@ export function createReferenceCardRow(
     citation.append(text);
     content.append(citation);
   }
+  syncDetailedContextPreview(doc, content, ref, density, ctx.views, ctx.parent);
   row.append(content);
 
   row.addEventListener("click", (event) => ctx.select(ctx.refs.indexOf((row as any).reference), event));

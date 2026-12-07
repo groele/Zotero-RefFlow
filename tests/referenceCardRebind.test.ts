@@ -128,4 +128,28 @@ test("rebind updates visible fields and reports whether the reference identity c
   assert.equal(row.querySelector(".reference-number")?.title, "cards-locate-in-pdf:4");
   assert.equal((row.querySelector(".reference-number") as HTMLElement).style.cursor, "pointer");
   assert.equal(row.classList.contains("selected"), false);
+  assert.ok(row.querySelector(".reference-copy-doi"), "expected DOI badge on second item");
+
+  // Rebinding from a badge-rich item back to a plain item must clear stale OA/mention/DOI badges
+  const rich: ItemBaseInfo = {
+    title: "Gamma",
+    text: "Gamma",
+    authors: ["C"],
+    year: "2024",
+    publicationVenue: "Nature",
+    identifiers: { DOI: "10.1038/gamma" },
+    isOA: true,
+    oaUrl: "https://example.org/gamma.pdf",
+    mentionCount: 3,
+    mentionPages: [2, 5],
+  };
+  rebindReferenceCardRow(row, rich, 5, 5, 10, false, undefined);
+  assert.ok(row.querySelector(".reference-oa-badge"));
+  assert.ok(row.querySelector(".reference-mention-badge"));
+  assert.ok(row.querySelector(".reference-copy-doi"));
+
+  rebindReferenceCardRow(row, first, 1, 1, 10, false, undefined);
+  assert.equal(row.querySelector(".reference-oa-badge"), null, "stale OA badge must be removed on rebind");
+  assert.equal(row.querySelector(".reference-mention-badge"), null, "stale mention badge must be removed on rebind");
+  assert.equal(row.querySelector(".reference-copy-doi"), null, "stale DOI badge must be removed on rebind");
 });

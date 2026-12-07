@@ -201,6 +201,9 @@ export function openReferenceCardMenu(ctx: ReferenceCardMenuContext, event?: Mou
   }
 
   target = submenu("cards-menu-more");
+  if ((ctx.body.getAttribute("data-refflow-type") || "References") === "References" && allAtOpen.length > 0) {
+    add("cards-enrich-metadata", () => (ctx.body as any)._runEnrich?.());
+  }
   add("relatedbox-download-oa", () => Zotero.Prefs.set(`${config.addonRef}.downloadOA`, !Zotero.Prefs.get(`${config.addonRef}.downloadOA`)), Boolean(Zotero.Prefs.get(`${config.addonRef}.downloadOA`)));
   add("cards-journal-inspect", () => ctx.journalStatus.show());
 

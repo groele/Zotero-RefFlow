@@ -74,6 +74,10 @@ export default class TipUI {
     );
   }
 
+  public placeTip(): void {
+    this.place();
+  }
+
   public addTip(
     title: string,
     tags: TipTag[],
@@ -82,9 +86,9 @@ export default class TipUI {
     according: string,
     index: number,
     prefIndex?: number
-  ) {
+  ): HTMLDivElement | undefined {
     if (!this.container || (!this.container.isConnected && !this.doc.documentElement.contains(this.container))) {
-      return;
+      return undefined;
     }
     const optionContainer = this.container.querySelector("#option-container") as HTMLElement;
     const contentContainer = this.container.querySelector("#content-container") as HTMLElement;
@@ -127,6 +131,7 @@ export default class TipUI {
     TipDOM.insertOptionNode(optionContainer, optionNode, index);
     contentContainer.appendChild(contentNode);
     this.place();
+    return contentNode;
   }
 
   private reset() {

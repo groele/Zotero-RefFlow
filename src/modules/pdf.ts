@@ -53,7 +53,8 @@ export default class PDF {
           y: ref.y,
           x: ref.x,
           ...(mention?.count ? { mentionCount: mention.count } : {}),
-          ...(mention?.pages?.length ? { mentionPages: mention.pages } : {})
+          ...(mention?.pages?.length ? { mentionPages: mention.pages } : {}),
+          ...(mention?.contexts?.length ? { mentionContexts: mention.contexts } : {}),
         } as ItemInfo);
         if (index % 25 === 24) await Zotero.Promise.delay(0);
       }

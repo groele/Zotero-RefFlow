@@ -1,3 +1,7 @@
+> **17.3.0** Systematic discovery and reading workflow upgrade: adds a segmented mode switcher (References / Citations / Related), interactive ready-state card, and collapsible Bibliography Insights drawer (KPIs, publication timeline histogram, top venues & authors); introduces sentence-level in-text citation contexts and a PDF Reader text-selection citation popup; adds non-destructive batched OpenAlex metric enrichment for PDF references, multi-paper Common Citing Works frontier discovery, quoted phrase & extended academic search predicates (`venue:`, `doi:`, `mentions:`, `retracted:`), pointer-centered graph wheel zoom / node labels / neighborhood highlighting, on-demand hover abstract loading, and virtual scroll badge rebinding fixes. [Release notes](docs/releases/v17.3.0.md).
+
+> **17.2.2** Switches reference index numbers to borderless pure typography (tabular semibold slate for unimported items, accent blue for in-library and hover states) and tightens the left gutter width to avoid double-framing around bracketed indices. [Release notes](docs/releases/v17.2.2.md).
+
 > **17.2.1** Polishes sidebar layout and Zotero 10 native micro-typography: eliminates the orphan index row above titles, fixes native XUL button height bloat on OA/filter/action pills, makes closed source-details borderless, and refines card spacing and hairline dividers. [Release notes](docs/releases/v17.2.1.md).
 
 > **17.2.0** Elevates Zotero 10 native aesthetics and efficiency: smart card title deduplication with 3 density modes, native light/dark hover tooltips, bulk SQLite library index warm-up, structured search predicates (`year:`, `cited:`, `oa:`, `inlib:`, `author:`), in-text mention & unimported-first sorting, and Author-Year in-text mention page cycling. [Release notes](docs/releases/v17.2.0.md).
@@ -26,7 +30,7 @@ Discover references, citing works, and related research.
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Release](https://img.shields.io/badge/version-17.2.1-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.2.1) · [Download XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.2.1/zotero-refflow.xpi) · [Report an issue](https://github.com/groele/Zotero-RefFlow/issues)
+[![Release](https://img.shields.io/badge/version-17.3.0-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.3.0) · [Download XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.0/zotero-refflow.xpi) · [Report an issue](https://github.com/groele/Zotero-RefFlow/issues)
 
 [Overview](#overview) · [Installation and updates](#installation) · [Quick start](#quick-start) · [Key features](#features) · [Settings](#settings) · [Data, sync, and services](#data) · [Compatibility and validation](#compatibility) · [Troubleshooting](#troubleshooting) · [Development and documentation](#development) · [The Flow series](#series) · [Origin and license](#license)
 
@@ -42,7 +46,7 @@ Install this add-on independently and combine it with other Flow products as nee
 
 ## Installation and updates
 
-1. Download [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.2.1/zotero-refflow.xpi) (add-on version **17.2.1**). Do not install the Source code ZIP.
+1. Download [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.0/zotero-refflow.xpi) (add-on version **17.3.0**). Do not install the Source code ZIP.
 2. In Zotero, open **Tools → Plugins/Add-ons**, then choose **Install Add-on From File** from the gear menu.
 3. Select the XPI, complete installation, and restart if requested.
 
@@ -93,9 +97,9 @@ Seven sidebar quick-action switches control copy, open, import and rollback entr
 
 | Item | Scope |
 |---|---|
-| Current add-on version | 17.2.1 |
+| Current add-on version | 17.3.0 |
 | Declared Zotero range | `10.0` through `12.*` |
-| Evidence boundary | All 419 unit tests and 10 architecture checks passed. The 360-line limit holds for all 101 source modules. |
+| Evidence boundary | All 419 unit tests and 10 architecture checks passed. The 360-line limit holds for all 108 source modules. |
 
 Add-on and Zotero versions are separate. Declared compatibility does not establish testing on every host, operating system or service. This patch validates the targeted behaviors listed above, not all plugin workflows or main-profile installation.
 

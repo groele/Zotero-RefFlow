@@ -22,6 +22,7 @@ import {
   readPaneCachedReferences
 } from "./referenceSourceFetchers";
 import { dispatchReferenceRefresh } from "./referenceRefreshDispatcher";
+import { renderLoadingSkeleton } from "./referenceReadyState";
 import Views from "./views";
 
 export function getPanelItem(views: Views, panel: Element): Zotero.Item | undefined {
@@ -212,16 +213,8 @@ export async function performReferences(
   const literatureType = panel.getAttribute("data-refflow-type") || "References";
   if (!cacheOnly) {
     label.textContent = `${getString("relatedbox-loading")} [${initialSource}]`;
-    const grid = panel.querySelector("#related-grid") as HTMLElement | null;
-    if (grid && !(panel as any).references?.length && typeof panel.ownerDocument?.createElement === "function") {
-      grid.replaceChildren();
-      for (let i = 0; i < 4; i++) {
-        const sk = panel.ownerDocument.createElement("div");
-        sk.className = "refflow-skeleton-row";
-        sk.innerHTML = `<span class="refflow-sk-num"></span><div class="refflow-sk-body"><span class="refflow-sk-line"></span><span class="refflow-sk-line is-short"></span></div>`;
-        grid.append(sk);
-      }
-    }
+    renderLoadingSkeleton(panel);
+    (panel as any)._syncChrome?.();
   }
   const details = panel.querySelector("#refflow-source-details") as HTMLDetailsElement | undefined;
   if (!cacheOnly && details && Zotero.Prefs.get(`${config.addonRef}.showSourceDetails`) !== false) {
@@ -328,6 +321,7 @@ export async function performReferences(
     (panel as any)._cards?.clear();
     (panel as any)._setL10nArgs?.(JSON.stringify({ count: 0 }));
     label.textContent = `${getString(["Auto", "Web", "PDF"].includes(source) ? "cards-auto-empty" : "relatedbox-empty")} [${currentSource}]`;
+    (panel as any)._syncChrome?.();
     return;
   }
   await views.sortReferences(panel as any);
@@ -335,6 +329,10 @@ export async function performReferences(
   (panel as any)._setL10nArgs?.(JSON.stringify({ count: referenceNum }));
   label.innerText = `${referenceNum} ${getString("relatedbox-number-label")} [${currentSource}]`;
   (panel as any)._cards?.updateStatus();
+  (panel as any)._syncChrome?.();
+  if (!cacheOnly && literatureType === "References" && /^PDF\b/i.test(currentSource) && Zotero.Prefs.get(`${config.addonRef}.autoEnrichPdfDOIs`) === true) {
+    void (panel as any)._runEnrich?.();
+  }
 }
 
 export function refreshReferences(

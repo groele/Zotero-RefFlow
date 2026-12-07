@@ -142,6 +142,7 @@ export default class ReferenceCards {
       if (ref.retraction?.isRetracted) { if (!warning) { warning = row.ownerDocument.createElement("span"); warning.className = "reference-retracted"; row.querySelector(".reference-description")!.prepend(warning); } warning.textContent = getString("relatedbox-retracted-badge"); warning.title = ref.retraction.reason || ""; }
       else warning?.remove();
       this.toolbar.sync();
+      (this.body as any)._syncChrome?.();
     });
   }
 
@@ -194,8 +195,22 @@ export default class ReferenceCards {
     const visible = this.visible(); visible.forEach((row, index) => { row.setAttribute("aria-posinset", String(index + 1)); row.setAttribute("aria-setsize", String(visible.length)); });
     this.updateSelection(); this.label().textContent = `${visible.length} / ${this.rows.length} · ${this.body.getAttribute("data-refflow-result-source") || ""}`;
     const hitEl = this.body.querySelector<HTMLElement>(".refflow-search-hit");
-    if (hitEl) { const active = Boolean(this.search.value.trim() || this.filterMode !== "all"); hitEl.hidden = !active; if (active) hitEl.textContent = `${visible.length}/${this.rows.length}`; }
+    if (hitEl) { const active = Boolean(this.search.value.trim() || this.filterMode !== "all"); hitEl.hidden = !active; hitEl.parentElement?.classList?.toggle?.("has-hit", active); if (active) hitEl.textContent = `${visible.length}/${this.rows.length}`; }
     if (this.empty) this.empty.hidden = this.visible().length > 0 || this.rows.length === 0;
+  }
+
+  public focusReference(target: ItemBaseInfo) {
+    if (this.disposed || !this.refs.length) return;
+    if (this.filterMode !== "all" || this.search.value.trim()) { this.filterMode = "all"; this.search.value = ""; this.filter(); }
+    const idx = this.refs.findIndex((r) => r === target || (target.number && r.number === target.number) || (target.title && r.title === target.title));
+    if (idx < 0) return;
+    const ref = this.refs[idx];
+    this.selected.clear(); this.selected.add(ref); this.anchor = idx; this.updateSelection();
+    const focusNode = () => { const row = this.rows.find((n) => (n as any).reference === ref); row?.scrollIntoView?.({ block: "center", behavior: "smooth" }); row?.focus?.({ preventScroll: true }); };
+    if (this.virtual && !this.rows.some((n) => (n as any).reference === ref) && this.listCurrent) {
+      this.windowStart = Math.max(0, idx - 8); this.grid.scrollTop = this.windowStart * this.rowHeight;
+      void remountVirtualWindow(this.asVirtualHost(), this.listCurrent).then(focusNode);
+    } else focusNode();
   }
 
   private rowContext(): CardRowContext {
@@ -311,38 +326,21 @@ export default class ReferenceCards {
   private open(ref: ItemBaseInfo) { if (ref._item) this.views.utils.selectItemInLibrary(ref._item, this.body.ownerDocument.defaultView!); else { const url = ref.url || (ref.identifiers?.DOI ? `https://doi.org/${ref.identifiers.DOI}` : undefined); if (url && /^https?:\/\//i.test(url)) Zotero.launchURL(url); } }
   public async runSettingsAction(action: string) {
     return executeCardSettingsAction(action, {
-      disposed: this.disposed,
-      body: this.body,
-      parent: this.parent(),
-      refs: [...this.refs],
-      subset: this.subset(),
-      selectedCount: this.selected.size,
-      views: this.views,
-      batchResults: this.batchResults,
-      invalidateLibraryMatches: () => this.invalidateLibraryMatches(),
-      label: () => this.label(),
-      open: (ref) => this.open(ref)
+      disposed: this.disposed, body: this.body, parent: this.parent(), refs: [...this.refs], subset: this.subset(),
+      selectedCount: this.selected.size, views: this.views, batchResults: this.batchResults,
+      invalidateLibraryMatches: () => this.invalidateLibraryMatches(), label: () => this.label(), open: (ref) => this.open(ref),
     });
   }
   public closeQuickMenu() { for (const menu of this.menus) { (menu as any).hidePopup?.(); menu.remove(); } this.menus.clear(); }
   menu(event?: MouseEvent) {
     if (this.disposed) return;
     openReferenceCardMenu({
-      views: this.views,
-      body: this.body,
-      menus: this.menus,
-      parent: () => this.parent(),
-      subset: () => this.subset(),
-      all: () => [...this.refs],
-      selectedCount: () => this.selected.size,
-      label: () => this.label(),
-      journalStatus: this.journalStatus,
-      batchResults: this.batchResults,
-      invalidateLibraryMatches: () => this.invalidateLibraryMatches(),
-      openRef: (ref) => this.open(ref),
-      getFilterMode: () => this.filterMode,
-      setFilterMode: (mode) => { this.filterMode = mode; this.filter(); },
-      isDisposed: () => this.disposed
+      views: this.views, body: this.body, menus: this.menus, parent: () => this.parent(), subset: () => this.subset(),
+      all: () => [...this.refs], selectedCount: () => this.selected.size, label: () => this.label(),
+      journalStatus: this.journalStatus, batchResults: this.batchResults,
+      invalidateLibraryMatches: () => this.invalidateLibraryMatches(), openRef: (ref) => this.open(ref),
+      getFilterMode: () => this.filterMode, setFilterMode: (mode) => { this.filterMode = mode; this.filter(); this.toolbar.sync(); },
+      isDisposed: () => this.disposed,
     }, event);
   }
 }

@@ -3,9 +3,25 @@
   "maxSourceLines": 360,
   "capturedAt": "2026-11-06",
   "debtCleared": true,
-  "note": "RefFlow source architecture fully compliant with §5.9. All 101 source files in src/ strictly <= 360 lines. Historical debt cleared; baseline freeze table is now empty.",
-  "lastReleasedVersion": "17.2.1",
+  "note": "RefFlow source architecture fully compliant with §5.9. All 108 source files in src/ strictly <= 360 lines. Historical debt cleared; baseline freeze table is now empty.",
+  "lastReleasedVersion": "17.3.0",
   "splitHistory": [
+    {
+      "version": "17.3.0",
+      "date": "2026-12-07",
+      "resolved": [
+        "Feature & UX: Added segmented mode switcher (References/Citations/Related), interactive ready-state card, collapsible Bibliography Insights drawer (KPIs, timeline histogram, top venues/authors), and search syntax quick-insert chips",
+        "Reading & Enrichment: Added sentence-level in-text citation context extraction (mentionContexts), PDF Reader text-selection citation popup, non-destructive batched OpenAlex DOI enrichment for PDF references, and Common Citing Works frontier discovery",
+        "Graph & Virtual List: Added pointer-centered wheel zoom, smart node labels, 1-hop neighborhood highlight, in-graph filter & double-click open, on-demand tip abstract loading, expanded search predicates (phrases, venue:, doi:, mentions:, retracted:), and fixed virtual scroll badge rebinding"
+      ]
+    },
+    {
+      "version": "17.2.2",
+      "date": "2026-12-07",
+      "resolved": [
+        "UI/UX Polish: Switched reference index numbers to borderless pure typography (tabular semibold slate for unimported, accent blue for in-library/hover) and tightened the left gutter width to eliminate double-framing around bracketed indices"
+      ]
+    },
     {
       "version": "17.2.1",
       "date": "2026-12-07",

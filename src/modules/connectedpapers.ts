@@ -283,8 +283,21 @@ export default class ConnectedPapers {
     this.graphEventCleanup?.();
     const onGraphEvent = (event: any) => {
       const detail = event.detail;
-      if (!current() || detail?.version !== 1 || !["select", "hover"].includes(detail.type)) return;
-      if (detail.paperId && !Object.values(graphData.nodes).some((paper: any) => paper.paperId === detail.paperId)) return;
+      if (!current() || detail?.version !== 1 || !["select", "hover", "open"].includes(detail.type)) return;
+      const matchedPaper = detail.paperId
+        ? (Object.values(graphData.nodes).find((paper: any) => paper.paperId === detail.paperId) as any)
+        : undefined;
+      if (detail.paperId && !matchedPaper) return;
+      if (detail.type === "open" && matchedPaper) {
+        const localItem = matchedPaper._itemID ? Zotero.Items.get(Number(matchedPaper._itemID)) : undefined;
+        if (localItem && !localItem.deleted) {
+          void this.views.utils.selectItemInLibrary(localItem, this.win);
+        } else {
+          const url = matchedPaper.doi ? `https://doi.org/${matchedPaper.doi}` : matchedPaper.url;
+          if (url && /^https?:\/\//i.test(url)) Zotero.launchURL(url);
+        }
+        return;
+      }
       this.setNodeState({ state: detail.type === "select" ? "selected" : "hover", paperID: detail.paperId });
       const target = this.relatedContainer?.querySelector(`.normal-items .${detail.type === "select" ? "selected" : "hover"}`) as HTMLElement;
       target?.scrollIntoView({ block: "nearest" });

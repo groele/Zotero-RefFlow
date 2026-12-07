@@ -50,6 +50,24 @@ test("referenceSearch parses and evaluates structured academic predicates", () =
   const m2 = refs.filter((r) => matchesReferenceQuery(r, q2, hay));
   assert.equal(m2.length, 1);
   assert.equal(m2[0].title, "Deep Residual Learning");
+
+  const enrichedRefs: ItemBaseInfo[] = [
+    { ...refs[0], mentionCount: 4, publicationVenue: "Nature Methods" } as any,
+    { ...refs[1], mentionCount: 1, retraction: { isRetracted: true } } as any,
+    { ...refs[2], mentionCount: 0 } as any,
+  ];
+  const q3 = parseReferenceQuery('venue:"nature methods" mentions:>=2 doi:true');
+  const m3 = enrichedRefs.filter((r) => matchesReferenceQuery(r, q3, hay));
+  assert.equal(m3.length, 1);
+  assert.equal(m3[0].title, "Attention Is All You Need");
+
+  const q4 = parseReferenceQuery('doi:false "neural language"');
+  const m4 = enrichedRefs.filter((r) => matchesReferenceQuery(r, q4, hay));
+  assert.equal(m4.length, 1);
+  assert.equal(m4[0].title, "Scaling Laws for Neural Language Models");
+
+  const q5 = parseReferenceQuery("retracted:true");
+  assert.equal(enrichedRefs.filter((r) => matchesReferenceQuery(r, q5, hay)).length, 1);
 });
 
 test("collectInTextMentions captures both numeric and Author-Year citations with page lists", () => {

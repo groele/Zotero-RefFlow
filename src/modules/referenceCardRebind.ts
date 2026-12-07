@@ -1,7 +1,13 @@
 import { actionIcon } from "./cardActionIcon";
 import { config } from "../../package.json";
 import { getString } from "../utils/locale";
-import { formatReferenceNumber, resolveJournalName } from "./referenceCardBadges";
+import type Views from "./views";
+import {
+  appendCardMetadataBadges,
+  formatReferenceNumber,
+  shouldShowRawCitationText,
+  syncDetailedContextPreview,
+} from "./referenceCardBadges";
 
 /** Update an existing virtual-list card in place; returns whether the bound reference changed. */
 export function rebindReferenceCardRow(
@@ -12,6 +18,7 @@ export function rebindReferenceCardRow(
   setSize: number,
   selected: boolean,
   parent: Zotero.Item | undefined,
+  views?: Views,
 ): boolean {
   const previous = (row as any).reference as ItemBaseInfo | undefined;
   const sameRef = previous === ref;
@@ -35,14 +42,18 @@ export function rebindReferenceCardRow(
   const text = row.querySelector<HTMLElement>(".reference-text");
   const about = row.querySelector<HTMLElement>(".reference-about");
   const metadata = row.querySelector<HTMLElement>(".reference-metadata");
+  const description = row.querySelector(".reference-description");
   const headingLabel = ref.title || ref.text || "";
   if (title) {
     title.textContent = headingLabel;
     title.title = headingLabel;
   }
+  const density = String(Zotero.Prefs?.get?.(`${config.addonRef}.cardDensity`) || "standard");
+  const showRawText = shouldShowRawCitationText(ref, density);
   if (text) {
-    text.textContent = ref.text || ref.title || "";
+    text.textContent = showRawText ? (ref.text || "") : "";
     text.title = text.textContent || "";
+    text.hidden = !showRawText;
   }
   row.setAttribute("aria-label", `${numberNode?.title || number}: ${headingLabel}`);
 
@@ -59,21 +70,15 @@ export function rebindReferenceCardRow(
     about.textContent = aboutText;
     about.title = [authors.join(", "), ref.year, ref.publicationVenue].filter(Boolean).join(" · ");
   }
-  const venueName = resolveJournalName(ref);
-  let venueEl = row.querySelector<HTMLElement>(".reference-venue");
-  if (venueName && metadata) {
-    if (!venueEl && typeof row.ownerDocument?.createElement === "function") {
-      venueEl = row.ownerDocument.createElement("span");
-      venueEl.className = "reference-venue";
-      if (about && typeof (about as any).after === "function") (about as any).after(venueEl);
-      else metadata.append(venueEl);
-    }
-    if (venueEl) { venueEl.textContent = venueName; venueEl.title = venueName; }
-  } else venueEl?.remove?.();
-  if (metadata) metadata.hidden = !aboutText && !venueName;
+  if (metadata && row.ownerDocument) {
+    appendCardMetadataBadges(row.ownerDocument, metadata, row, ref, views, () => parent);
+    metadata.hidden = !aboutText && (metadata.children?.length ?? 0) <= 1;
+  }
+  if (row.ownerDocument) {
+    syncDetailedContextPreview(row.ownerDocument, description, ref, density, views, () => parent);
+  }
   row.classList?.toggle?.("in-library", Boolean(ref._item));
 
-  const description = row.querySelector(".reference-description");
   let warning = row.querySelector<HTMLElement>(".reference-retracted");
   if (ref.retraction?.isRetracted) {
     if (!warning && description) {

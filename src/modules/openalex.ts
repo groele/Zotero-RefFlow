@@ -184,5 +184,50 @@ export class OpenAlexProvider {
     const summaries=items.map((item:any)=>this.summarize(item)).filter((work:OpenAlexWorkSummary|undefined)=>Boolean(work)) as OpenAlexWorkSummary[];
     return selectUniqueTitle({title,author,year},summaries.map(work=>({value:work,id:work.openalexId,work})));
   }
+
+  /**
+   * Hydrates up to 50 normalized DOIs per HTTP request for non-destructive PDF metadata enrichment.
+   */
+  async hydrateByDOIs(
+    dois: string[],
+    signal?: AbortSignal,
+    budgetMs = 20000,
+  ): Promise<Map<string, OpenAlexWorkSummary>> {
+    const out = new Map<string, OpenAlexWorkSummary>();
+    if (!dois?.length || signal?.aborted) return out;
+    const normalized = [...new Set(dois.map((d) => CitationVerifier.normalizeDOI(d)).filter((d): d is string => Boolean(d)))];
+    if (!normalized.length) return out;
+
+    const chunks: string[][] = [];
+    for (let i = 0; i < normalized.length; i += 50) {
+      chunks.push(normalized.slice(i, i + 50));
+    }
+    const selectFields = "id,doi,title,authorships,publication_year,primary_location,open_access,best_oa_location,cited_by_count,is_retracted";
+    const requested = new Set(normalized);
+    const budget = new OperationBudget(signal, budgetMs);
+    try {
+      for (const chunk of chunks) {
+        if (budget.expired) break;
+        const filter = encodeURIComponent(`doi:${chunk.map((d) => `https://doi.org/${d}`).join("|")}`);
+        const url = `https://api.openalex.org/works?filter=${filter}&per_page=50&select=${selectFields}`;
+        const res = await budget.run((child) => this.get(url, child)).catch((err) => {
+          budget.checkCancelled();
+          throw err;
+        }).catch(() => undefined);
+        budget.checkCancelled();
+        if (Array.isArray(res?.results)) {
+          for (const item of res.results) {
+            const summary = this.summarize(item);
+            if (summary?.doi && requested.has(summary.doi) && !out.has(summary.doi)) {
+              out.set(summary.doi, summary);
+            }
+          }
+        }
+      }
+      return out;
+    } finally {
+      budget.dispose();
+    }
+  }
 }
 export default OpenAlexProvider;

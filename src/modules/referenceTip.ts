@@ -2,10 +2,91 @@ import { config } from "../../package.json";
 import TipUI from "./tip";
 import Utils from "./utils";
 import { getString } from "../utils/locale";
+import { navigateToPdfPage } from "./readerNavigation";
+import type Views from "./views";
 
 export interface ReferenceTipContext {
   utils: Utils;
   tips: Map<Window, TipUI>;
+  views?: Views;
+  parentItem?: Zotero.Item;
+}
+
+function appendContextsAndAbstractAction(
+  doc: Document,
+  contentNode: HTMLDivElement,
+  reference: ItemInfo,
+  localOnly: boolean,
+  tipUI: TipUI,
+  win: Window,
+  ctx: ReferenceTipContext,
+): void {
+  const contexts = Array.isArray(reference.mentionContexts) ? reference.mentionContexts : [];
+  if (contexts.length > 0) {
+    const box = doc.createElement("div");
+    box.style.cssText = "margin-top:6px;padding:5px 7px;border-radius:6px;background:color-mix(in srgb,currentColor 4.5%,transparent);border:1px solid color-mix(in srgb,currentColor 12%,transparent);display:flex;flex-direction:column;gap:4px;";
+    const head = doc.createElement("div");
+    head.style.cssText = "font-size:11px;font-weight:600;opacity:.75;";
+    head.textContent = getString("tip-citation-contexts") || "In-Text Citation Contexts";
+    box.append(head);
+
+    for (const c of contexts.slice(0, 4)) {
+      const line = doc.createElement("div");
+      line.style.cssText = "font-size:11.5px;line-height:1.4;cursor:pointer;display:flex;align-items:flex-start;gap:5px;";
+      const pill = doc.createElement("span");
+      pill.style.cssText = "flex:none;padding:0 5px;border-radius:4px;font-size:10px;font-weight:600;background:color-mix(in srgb,#245ac7 14%,transparent);color:var(--color-accent,#245ac7);";
+      pill.textContent = `p.${c.page}`;
+      const txt = doc.createElement("span");
+      txt.style.opacity = "0.88";
+      txt.textContent = c.snippet;
+      line.append(pill, txt);
+      if (ctx.views && ctx.parentItem) {
+        line.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          void navigateToPdfPage(ctx.views!, ctx.parentItem, c.page, win, c.y !== undefined ? { y: c.y } : undefined);
+        });
+      }
+      box.append(line);
+    }
+    contentNode.append(box);
+  }
+
+  if (localOnly && !reference._item && !reference.abstract && (reference.identifiers?.DOI || (reference.title || "").length >= 10)) {
+    const btn = doc.createElement("button");
+    btn.type = "button";
+    btn.style.cssText = "margin-top:6px;padding:3px 9px;border-radius:999px;border:1px solid color-mix(in srgb,#245ac7 38%,transparent);background:color-mix(in srgb,#245ac7 10%,transparent);color:var(--color-accent,#245ac7);font-size:11px;font-weight:600;cursor:pointer;";
+    btn.textContent = getString("tip-load-abstract") || "Load Online Abstract";
+    btn.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      btn.disabled = true;
+      btn.textContent = getString("tip-loading-abstract") || "Loading abstract…";
+      try {
+        const api = ctx.utils.API;
+        let info: ItemInfo | undefined;
+        if (reference.identifiers?.DOI) {
+          info = (await api.getDOIInfoBySemanticscholar(reference.identifiers.DOI, tipUI.signal).catch(() => undefined))
+            || (await api.getDOIInfoByCrossref(reference.identifiers.DOI, tipUI.signal).catch(() => undefined));
+        } else if (reference.title) {
+          const s2 = await api.semanticScholar.byTitle(reference.title, reference.authors?.[0], reference.year, tipUI.signal).catch(() => undefined);
+          info = s2 ? api.semanticScholar.toInfo(s2) : undefined;
+        }
+        if (tipUI.signal.aborted) return;
+        const abs = ctx.utils.Html2Text(info?.abstract || "")?.trim();
+        if (abs) {
+          reference.abstract = abs;
+          const bodyEl = contentNode.querySelector<HTMLElement>("#content:last-of-type") || contentNode.querySelector<HTMLElement>("span#content");
+          if (bodyEl) bodyEl.innerText = abs;
+          btn.remove();
+          tipUI.placeTip();
+        } else {
+          btn.textContent = getString("tip-no-abstract") || "No abstract available";
+        }
+      } catch {
+        btn.textContent = getString("tip-no-abstract") || "No abstract available";
+      }
+    });
+    contentNode.append(btn);
+  }
 }
 
 /**
@@ -59,7 +140,7 @@ export function showReferenceTipUI(
         title: reference.title || idText || "Reference",
         tags: reference.tags || [],
         text: reference.text || refText,
-        abstract: reference.abstract || refText,
+        abstract: reference.abstract || (!localOnly ? refText : ""),
         primaryVenue: reference.primaryVenue || undefined
       };
       const url = ctx.utils.identifiers2URL(info.identifiers);
@@ -178,7 +259,7 @@ export function showReferenceTipUI(
         tags.push({ text: "Zotero", color: sourceConfig.Zotero.color, tip: sourceConfig.Zotero.tip, item: reference._item });
       }
 
-      tipUI.addTip(
+      const contentNode = tipUI.addTip(
         ctx.utils.Html2Text(info.title!)!,
         tags,
         [
@@ -186,11 +267,15 @@ export function showReferenceTipUI(
           [info?.primaryVenue, toTimeInfo(info.publishDate as string) || info.year].filter((e) => e).join(" \u00b7 "),
           reference.description
         ].filter((s) => s && s !== ""),
-        ctx.utils.Html2Text(info.abstract!)!,
+        ctx.utils.Html2Text(info.abstract || "") || "",
         according,
         i,
         prefIndex
       );
+      if (contentNode && i === 0) {
+        appendContextsAndAbstractAction(win.document, contentNode, reference, localOnly, tipUI, win, ctx);
+        tipUI.placeTip();
+      }
     });
   }
 

@@ -59,7 +59,7 @@ pref("extensions.zotero.__addonRef__.quickAction.import-selected", true);
 pref("extensions.zotero.__addonRef__.quickAction.import-all", true);
 pref("extensions.zotero.__addonRef__.quickAction.rollback", true);
 
-pref("extensions.zotero.__addonRef__.showFilterBar", false);
+pref("extensions.zotero.__addonRef__.showFilterBar", true);
 pref("extensions.zotero.__addonRef__.showCardOABadge", true);
 pref("extensions.zotero.__addonRef__.showCardQuickCopy", true);
 pref("extensions.zotero.__addonRef__.cardDensity", "standard");
@@ -72,3 +72,6 @@ pref("extensions.zotero.__addonRef__.import.resolveMissingDOI", true);
 pref("extensions.zotero.__addonRef__.import.downloadOAOnSingle", false);
 pref("extensions.zotero.__addonRef__.import.autoTag", "");
 pref("extensions.zotero.__addonRef__.unpaywallEmail", "");
+pref("extensions.zotero.__addonRef__.autoEnrichPdfDOIs", false);
+pref("extensions.zotero.__addonRef__.readerSelectionPopup", true);
+pref("extensions.zotero.__addonRef__.tipAutoFetchAbstract", false);

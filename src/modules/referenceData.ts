@@ -20,6 +20,17 @@ export function referenceData(value: ItemBaseInfo): ItemBaseInfo {
     const pages = result.mentionPages.filter((p) => Number.isSafeInteger(p) && p >= 1).slice(0, 30);
     if (pages.length) result.mentionPages = pages; else delete result.mentionPages;
   } else delete result.mentionPages;
+  if (Array.isArray(result.mentionContexts)) {
+    const contexts = result.mentionContexts
+      .filter((c) => c && typeof c === "object" && Number.isSafeInteger(c.page) && c.page >= 1 && typeof c.snippet === "string" && c.snippet.trim().length > 0)
+      .slice(0, 5)
+      .map((c) => ({
+        page: c.page,
+        ...(typeof c.y === "number" && Number.isFinite(c.y) ? { y: c.y } : {}),
+        snippet: c.snippet.trim().slice(0, 220),
+      }));
+    if (contexts.length) result.mentionContexts = contexts; else delete result.mentionContexts;
+  } else delete result.mentionContexts;
   if (typeof result.x !== "number" || !Number.isFinite(result.x)) delete result.x;
   if (typeof result.y !== "number" || !Number.isFinite(result.y)) delete result.y;
   if (result.sources) result.sources = Array.isArray(result.sources) ? result.sources.filter(source => typeof source === "string") : [];

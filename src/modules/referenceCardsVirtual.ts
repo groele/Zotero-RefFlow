@@ -96,7 +96,7 @@ export async function remountVirtualWindow(host: VirtualWindowHost, current: () 
     let row = pool.get(ref);
     if (row) {
       pool.delete(ref);
-      if (rebindReferenceCardRow(row, ref, numbers[index], start + offset + 1, indices.length, host.selected.has(ref), parent)) {
+      if (rebindReferenceCardRow(row, ref, numbers[index], start + offset + 1, indices.length, host.selected.has(ref), parent, ctx.views)) {
         host.matchedRows.delete(row);
         changed.add(row);
       }

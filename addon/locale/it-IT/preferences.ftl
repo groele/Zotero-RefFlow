@@ -227,3 +227,11 @@ numfmt-custom =
     .label = Modello personalizzato…
 pref-number-custom = Modello numerazione personalizzato
 desc-number-custom = Attivo con "Modello personalizzato". Usa { "{n}" } per il numero o { "{0n}" } per due cifre con zero iniziale (es. [{ "{n}" }], Ref-{ "{0n}" }).
+
+pref-auto-enrich-pdf =
+    .label = Completa automaticamente conteggio citazioni e stato OA tramite ricerca DOI in blocco dopo l'estrazione PDF
+desc-auto-enrich-pdf = Mantiene intatta la numerazione del PDF; se disattivato, puoi usare il pulsante Arricchisci su richiesta.
+pref-reader-selection-popup =
+    .label = Mostra scheda di anteprima citazione selezionando riferimenti nel lettore PDF
+pref-tip-auto-abstract =
+    .label = Recupera automaticamente l'abstract online passando sopra schede non ancora in libreria

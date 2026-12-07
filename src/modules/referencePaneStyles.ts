@@ -1,4 +1,5 @@
 import { config } from "../../package.json";
+import { REFERENCE_INSIGHT_STYLES } from "./referenceInsightStyles";
 
 /**
  * Injects Zotero 10 native-aligned reference item pane and card styling.
@@ -76,22 +77,22 @@ export function addReferencePaneStyles(doc: Document = document): void {
         .zotero-editpane-related[data-refflow-item-id] .reference-item:focus-visible {outline:1.5px solid var(--color-accent,#245ac7);outline-offset:-1px;border-radius:6px;}
 
         .zotero-editpane-related[data-refflow-item-id] .reference-description {display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere;}
-        .zotero-editpane-related[data-refflow-item-id] .reference-heading {display:grid;grid-template-columns:max(26px,calc(var(--refflow-number-width,3ch) + 8px)) minmax(0,1fr) 22px;column-gap:8px;align-items:start;}
+        .zotero-editpane-related[data-refflow-item-id] .reference-heading {display:grid;grid-template-columns:max(22px,calc(var(--refflow-number-width,3ch) + 2px)) minmax(0,1fr) 22px;column-gap:7px;align-items:start;}
         .zotero-editpane-related[data-refflow-item-id] .reference-marker {display:flex;justify-content:center;align-items:center;min-width:0;padding-top:0;}
-        .zotero-editpane-related[data-refflow-item-id] .reference-number {box-sizing:border-box;min-width:25px;height:19px;padding:0 5px;border-radius:5px;border:1px solid color-mix(in srgb,currentColor 11%,transparent);background:color-mix(in srgb,currentColor 6.5%,transparent);color:var(--fill-primary,light-dark(#334155,#dce1e8));font-variant-numeric:tabular-nums;font-weight:600;font-size:11px;line-height:17px;text-align:center;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;transition:background-color .12s ease,border-color .12s ease,color .12s ease;}
-        .zotero-editpane-related[data-refflow-item-id] .reference-item.in-library .reference-number {border-color:color-mix(in srgb,var(--color-accent,#245ac7) 30%,transparent);background:color-mix(in srgb,var(--color-accent,#245ac7) 13%,transparent);color:var(--color-accent,light-dark(#1d4ed8,#93c5fd));}
-        .zotero-editpane-related[data-refflow-item-id] .reference-item:hover .reference-number {border-color:color-mix(in srgb,var(--color-accent,#245ac7) 40%,transparent);}
+        .zotero-editpane-related[data-refflow-item-id] .reference-number {box-sizing:border-box;padding:0;border:0;background:transparent;color:light-dark(#475569,#cbd5e1);font-variant-numeric:tabular-nums;font-weight:600;font-size:11.5px;line-height:17.5px;text-align:center;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;transition:color .12s ease;}
+        .zotero-editpane-related[data-refflow-item-id] .reference-item.in-library .reference-number {color:var(--color-accent,light-dark(#1d4ed8,#93c5fd));}
+        .zotero-editpane-related[data-refflow-item-id] .reference-item:hover .reference-number {color:var(--color-accent,light-dark(#1d4ed8,#93c5fd));}
         .zotero-editpane-related[data-refflow-item-id] .reference-title {font-size:12.5px;font-weight:600;line-height:1.4;letter-spacing:-0.004em;min-width:0;color:var(--fill-primary,light-dark(#1d2129,#eceef2));}
-        .zotero-editpane-related[data-refflow-item-id] .reference-meta-row {display:grid;grid-template-columns:max(26px,calc(var(--refflow-number-width,3ch) + 8px)) minmax(0,1fr);column-gap:8px;align-items:center;}
+        .zotero-editpane-related[data-refflow-item-id] .reference-meta-row {display:grid;grid-template-columns:max(22px,calc(var(--refflow-number-width,3ch) + 2px)) minmax(0,1fr);column-gap:7px;align-items:center;}
         .zotero-editpane-related[data-refflow-item-id] .reference-dot-cell {display:flex;justify-content:center;align-items:center;}
         .zotero-editpane-related[data-refflow-item-id] .reference-state {width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;}
         .zotero-editpane-related[data-refflow-item-id] .reference-metadata {display:flex;align-items:center;flex-wrap:wrap;gap:3px 5px;min-width:0;line-height:1.35;}
         .zotero-editpane-related[data-refflow-item-id] .reference-about {font-size:11.5px;line-height:1.4;opacity:.65;}
         .zotero-editpane-related[data-refflow-item-id] .reference-venue {display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;height:16px;line-height:15px;border-radius:4px;font-size:11px;font-style:italic;font-weight:500;color:var(--fill-primary,light-dark(#334155,#d8dee9));background:color-mix(in srgb,currentColor 6%,transparent);border:1px solid color-mix(in srgb,currentColor 9%,transparent);}
-        .zotero-editpane-related[data-refflow-item-id] .reference-citation {margin:3px 0 0 calc(max(26px,calc(var(--refflow-number-width,3ch) + 8px)) + 8px);padding-inline-start:6px;border-inline-start:2px solid color-mix(in srgb,currentColor 14%,transparent);}
+        .zotero-editpane-related[data-refflow-item-id] .reference-citation {margin:3px 0 0 calc(max(22px,calc(var(--refflow-number-width,3ch) + 2px)) + 7px);padding-inline-start:6px;border-inline-start:2px solid color-mix(in srgb,currentColor 14%,transparent);}
         .zotero-editpane-related[data-refflow-item-id] .reference-text {font-size:11px;line-height:1.4;opacity:.68;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;}
         .zotero-editpane-related[data-refflow-item-id] .reference-text[hidden] {display:none!important;}
-        .zotero-editpane-related[data-refflow-item-id] .reference-retracted {color:var(--color-red,#b42318);font-size:11px;font-weight:600;margin-inline-start:calc(max(26px,calc(var(--refflow-number-width,3ch) + 8px)) + 8px);}
+        .zotero-editpane-related[data-refflow-item-id] .reference-retracted {color:var(--color-red,#b42318);font-size:11px;font-weight:600;margin-inline-start:calc(max(22px,calc(var(--refflow-number-width,3ch) + 2px)) + 7px);}
 
         /* Compact density mode */
         .zotero-editpane-related[data-refflow-item-id] .grid[data-density="compact"] .reference-item {padding:4.5px 5px;}
@@ -132,6 +133,7 @@ export function addReferencePaneStyles(doc: Document = document): void {
         .refflow-sk-line.is-short {width:54%;height:9px;opacity:.7;}
         @keyframes refflow-pulse {0%,100%{opacity:.45;}50%{opacity:.95;}}
         @media (prefers-reduced-motion:reduce) {.refflow-sk-num,.refflow-sk-line{animation:none;}}
+        ${REFERENCE_INSIGHT_STYLES}
       `
     },
   });
