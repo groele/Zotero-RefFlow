@@ -228,11 +228,18 @@ export function registerReferenceItemPane(views: Views): string | undefined {
       sourceDetails.append(summary, controls);
       const searchWrap = body.ownerDocument.createElement("div");
       searchWrap.className = "refflow-search-wrap";
+      const searchIcon = body.ownerDocument.createElement("span");
+      searchIcon.className = "refflow-search-icon";
+      searchIcon.setAttribute("aria-hidden", "true");
+      searchIcon.innerHTML = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5 14 14"/></svg>`;
       const search = body.ownerDocument.createElement("input");
       search.type = "search";
       search.className = "refflow-card-search";
       search.placeholder = getString("relatedbox-search-placeholder");
       search.setAttribute("aria-label", search.placeholder);
+      const searchHit = body.ownerDocument.createElement("span");
+      searchHit.className = "refflow-search-hit";
+      searchHit.hidden = true;
       const clearBtn = body.ownerDocument.createElement("button");
       clearBtn.type = "button";
       clearBtn.className = "refflow-search-clear";
@@ -247,7 +254,7 @@ export function registerReferenceItemPane(views: Views): string | undefined {
         search.dispatchEvent(new (body.ownerDocument.defaultView as any).Event("input", { bubbles: true }));
         search.focus();
       });
-      searchWrap.append(search, clearBtn);
+      searchWrap.append(searchIcon, search, searchHit, clearBtn);
 
       const grid = body.ownerDocument.createElement("div");
       grid.id = "related-grid";

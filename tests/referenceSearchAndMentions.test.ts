@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseReferenceQuery, matchesReferenceQuery } from "../src/modules/referenceSearch";
 import { collectInTextMentions } from "../src/modules/readerNavigation";
-import { shouldShowRawCitationText } from "../src/modules/referenceCardBadges";
+import { formatReferenceNumber, shouldShowRawCitationText } from "../src/modules/referenceCardBadges";
 import LibraryMatchIndex from "../src/modules/libraryIndex";
 
 const refs: ItemBaseInfo[] = [
@@ -74,6 +74,31 @@ test("collectInTextMentions captures both numeric and Author-Year citations with
   assert.deepEqual(mentions.get(0)?.pages, [1]);
   assert.equal(mentions.get(1)?.count, 2);
   assert.deepEqual(mentions.get(1)?.pages, [1, 3]);
+});
+
+test("formatReferenceNumber supports all presets and custom {n}/{0n} templates", () => {
+  const z: any = Zotero;
+  const saved = z.Prefs;
+  const store = new Map<string, string>();
+  z.Prefs = { get: (k: string) => store.get(k) };
+  try {
+    assert.equal(formatReferenceNumber(3), "3.");
+    store.set("refflow.numberFormat", "plain");
+    assert.equal(formatReferenceNumber(3), "3");
+    store.set("refflow.numberFormat", "bracket");
+    assert.equal(formatReferenceNumber(3), "[3]");
+    store.set("refflow.numberFormat", "paren");
+    assert.equal(formatReferenceNumber(3), "(3)");
+    store.set("refflow.numberFormat", "padded");
+    assert.equal(formatReferenceNumber(3), "03");
+    store.set("refflow.numberFormat", "hash");
+    assert.equal(formatReferenceNumber(3), "#3");
+    store.set("refflow.numberFormat", "custom");
+    store.set("refflow.numberCustomTemplate", "Ref-{0n}/{n}");
+    assert.equal(formatReferenceNumber(3), "Ref-03/3");
+  } finally {
+    z.Prefs = saved;
+  }
 });
 
 test("shouldShowRawCitationText suppresses redundant text in compact/standard modes", () => {

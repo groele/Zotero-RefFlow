@@ -68,7 +68,7 @@ export default class SemanticScholarProvider {
         if(!aliases.length)aliases.push(`title:${CitationVerifier.cleanTitle(info.title)}`);
         if(aliases.some(identity=>seen.has(identity))){partial=true;continue;}aliases.forEach(identity=>seen.add(identity));
         // Graph order is not the article's printed bibliography numbering.
-        references.push({...info,publicationVenue:paper.venue,
+        references.push({...info,publicationVenue:paper.publicationVenue?.name || paper.journal?.name || paper.venue,
           sources:["SemanticScholar"],confidence:info.identifiers.DOI?0.92:0.70});
       }
       const cursor=response.next;

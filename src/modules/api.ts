@@ -173,6 +173,9 @@ class API {
           if ((!ref.authors || ref.authors.length === 0) && match.authors?.length > 0) {
             ref.authors = match.authors;
           }
+          if (!ref.year && match.year) ref.year = String(match.year);
+          if (!ref.publicationVenue && match.publicationVenue) ref.publicationVenue = match.publicationVenue;
+          if ((ref as any).citationCount === undefined && Number.isFinite(match.citedByCount)) (ref as any).citationCount = match.citedByCount;
           ref.isOA = match.isOA;
           ref.oaUrl = match.oaUrl;
           if (match.isRetracted) {

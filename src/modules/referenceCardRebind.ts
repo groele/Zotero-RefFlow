@@ -1,6 +1,7 @@
 import { actionIcon } from "./cardActionIcon";
 import { config } from "../../package.json";
 import { getString } from "../utils/locale";
+import { formatReferenceNumber, resolveJournalName } from "./referenceCardBadges";
 
 /** Update an existing virtual-list card in place; returns whether the bound reference changed. */
 export function rebindReferenceCardRow(
@@ -23,7 +24,7 @@ export function rebindReferenceCardRow(
 
   const numberNode = row.querySelector<HTMLElement>(".reference-number");
   if (numberNode) {
-    numberNode.textContent = `${number}.`;
+    numberNode.textContent = formatReferenceNumber(number);
     numberNode.title = ref.page
       ? getString("cards-locate-in-pdf", { args: { page: ref.page } })
       : `${getString("cards-number-label")} ${number}`;
@@ -45,23 +46,32 @@ export function rebindReferenceCardRow(
   }
   row.setAttribute("aria-label", `${numberNode?.title || number}: ${headingLabel}`);
 
-  const mentions = ref.mentionCount
-    ? getString("cards-mentions-badge", { args: { count: ref.mentionCount } })
-    : "";
+  const authors = (ref.authors || []).filter(Boolean);
+  const authorDisplay = authors.length > 2 ? `${authors[0]} et al.` : authors.join(", ");
   const aboutText = [
-    (ref.authors || []).slice(0, 3).join(" / "),
+    authorDisplay,
     ref.year,
-    ref.publicationVenue,
     (ref as any).citationCount !== undefined ? `${getString("cards-cited")} ${(ref as any).citationCount}` : "",
-    mentions,
   ]
     .filter(Boolean)
     .join(" · ");
   if (about) {
     about.textContent = aboutText;
-    about.title = aboutText;
+    about.title = [authors.join(", "), ref.year, ref.publicationVenue].filter(Boolean).join(" · ");
   }
-  if (metadata) metadata.hidden = !aboutText;
+  const venueName = resolveJournalName(ref);
+  let venueEl = row.querySelector<HTMLElement>(".reference-venue");
+  if (venueName && metadata) {
+    if (!venueEl && typeof row.ownerDocument?.createElement === "function") {
+      venueEl = row.ownerDocument.createElement("span");
+      venueEl.className = "reference-venue";
+      if (about && typeof (about as any).after === "function") (about as any).after(venueEl);
+      else metadata.append(venueEl);
+    }
+    if (venueEl) { venueEl.textContent = venueName; venueEl.title = venueName; }
+  } else venueEl?.remove?.();
+  if (metadata) metadata.hidden = !aboutText && !venueName;
+  row.classList?.toggle?.("in-library", Boolean(ref._item));
 
   const description = row.querySelector(".reference-description");
   let warning = row.querySelector<HTMLElement>(".reference-retracted");

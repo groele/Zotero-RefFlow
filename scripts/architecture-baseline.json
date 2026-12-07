@@ -4,8 +4,15 @@
   "capturedAt": "2026-11-06",
   "debtCleared": true,
   "note": "RefFlow source architecture fully compliant with §5.9. All 101 source files in src/ strictly <= 360 lines. Historical debt cleared; baseline freeze table is now empty.",
-  "lastReleasedVersion": "17.2.0",
+  "lastReleasedVersion": "17.2.1",
   "splitHistory": [
+    {
+      "version": "17.2.1",
+      "date": "2026-12-07",
+      "resolved": [
+        "UI/UX Polish: Eliminated orphan index-number row above card titles by unifying index + status dot in the heading gutter, reset native XUL button min-height bloat on OA/DOI/mention badges and filter chips, made closed source-details disclosure borderless, and refined card typography & hairline dividers"
+      ]
+    },
     {
       "version": "17.2.0",
       "date": "2026-12-07",

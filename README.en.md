@@ -1,3 +1,5 @@
+> **17.2.1** Polishes sidebar layout and Zotero 10 native micro-typography: eliminates the orphan index row above titles, fixes native XUL button height bloat on OA/filter/action pills, makes closed source-details borderless, and refines card spacing and hairline dividers. [Release notes](docs/releases/v17.2.1.md).
+
 > **17.2.0** Elevates Zotero 10 native aesthetics and efficiency: smart card title deduplication with 3 density modes, native light/dark hover tooltips, bulk SQLite library index warm-up, structured search predicates (`year:`, `cited:`, `oa:`, `inlib:`, `author:`), in-text mention & unimported-first sorting, and Author-Year in-text mention page cycling. [Release notes](docs/releases/v17.2.0.md).
 
 > **17.1.0** Redesigns the preferences UI to align with Zotero BridgeFlow (6 underline horizontal tabs, overview banner, live status pill, and maintenance list), adds a compact sidebar filter & selection toolbar, card OA/DOI quick actions, BibTeX/RIS/Markdown/CSV export, configurable batch import options, online API health probes, and multi-item batch prefetch & shared-reference co-citation discovery. [Release notes](docs/releases/v17.1.0.md).
@@ -24,7 +26,7 @@ Discover references, citing works, and related research.
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Release](https://img.shields.io/badge/version-17.2.0-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.2.0) · [Download XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.2.0/zotero-refflow.xpi) · [Report an issue](https://github.com/groele/Zotero-RefFlow/issues)
+[![Release](https://img.shields.io/badge/version-17.2.1-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.2.1) · [Download XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.2.1/zotero-refflow.xpi) · [Report an issue](https://github.com/groele/Zotero-RefFlow/issues)
 
 [Overview](#overview) · [Installation and updates](#installation) · [Quick start](#quick-start) · [Key features](#features) · [Settings](#settings) · [Data, sync, and services](#data) · [Compatibility and validation](#compatibility) · [Troubleshooting](#troubleshooting) · [Development and documentation](#development) · [The Flow series](#series) · [Origin and license](#license)
 
@@ -40,7 +42,7 @@ Install this add-on independently and combine it with other Flow products as nee
 
 ## Installation and updates
 
-1. Download [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.2.0/zotero-refflow.xpi) (add-on version **17.2.0**). Do not install the Source code ZIP.
+1. Download [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.2.1/zotero-refflow.xpi) (add-on version **17.2.1**). Do not install the Source code ZIP.
 2. In Zotero, open **Tools → Plugins/Add-ons**, then choose **Install Add-on From File** from the gear menu.
 3. Select the XPI, complete installation, and restart if requested.
 
@@ -91,7 +93,7 @@ Seven sidebar quick-action switches control copy, open, import and rollback entr
 
 | Item | Scope |
 |---|---|
-| Current add-on version | 17.2.0 |
+| Current add-on version | 17.2.1 |
 | Declared Zotero range | `10.0` through `12.*` |
 | Evidence boundary | All 419 unit tests and 10 architecture checks passed. The 360-line limit holds for all 101 source modules. |
 

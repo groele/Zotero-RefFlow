@@ -154,6 +154,27 @@
           <html:p class="zrf-field-hint" data-l10n-id="desc-card-density"></html:p>
         </html:div>
         <html:div class="zrf-item-group">
+          <html:div class="zrf-inline-field">
+            <html:label for="__addonRef__-number-format" data-l10n-id="pref-number-format"></html:label>
+            <menulist native="true" id="__addonRef__-number-format" preference="extensions.zotero.__addonRef__.numberFormat">
+              <menupopup>
+                <menuitem value="dot" data-l10n-id="numfmt-dot"></menuitem>
+                <menuitem value="plain" data-l10n-id="numfmt-plain"></menuitem>
+                <menuitem value="bracket" data-l10n-id="numfmt-bracket"></menuitem>
+                <menuitem value="paren" data-l10n-id="numfmt-paren"></menuitem>
+                <menuitem value="padded" data-l10n-id="numfmt-padded"></menuitem>
+                <menuitem value="hash" data-l10n-id="numfmt-hash"></menuitem>
+                <menuitem value="custom" data-l10n-id="numfmt-custom"></menuitem>
+              </menupopup>
+            </menulist>
+          </html:div>
+          <html:div id="zrf-sub-number-custom" class="zrf-sub-row">
+            <html:label for="__addonRef__-number-custom" data-l10n-id="pref-number-custom"></html:label>
+            <html:input type="text" id="__addonRef__-number-custom" class="zrf-text-input zrf-mono-input" preference="extensions.zotero.__addonRef__.numberCustomTemplate" />
+          </html:div>
+          <html:p class="zrf-opt-desc" data-l10n-id="desc-number-custom"></html:p>
+        </html:div>
+        <html:div class="zrf-item-group">
           <checkbox native="true" id="__addonRef__-show-filter-bar" data-l10n-id="pref-show-filter-bar" preference="extensions.zotero.__addonRef__.showFilterBar" />
           <html:p class="zrf-opt-desc" data-l10n-id="desc-show-filter-bar"></html:p>
           <html:div class="zrf-check-grid-2">

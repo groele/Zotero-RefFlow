@@ -8,6 +8,48 @@ function normCompare(s: string): string {
 }
 
 /**
+ * Formats a reference index number according to the user's preferred numbering style
+ * or custom template supporting {n} and {0n} placeholders.
+ */
+export function formatReferenceNumber(num: number): string {
+  const mode = String(Zotero.Prefs.get(`${config.addonRef}.numberFormat`) || "dot");
+  const n = String(num);
+  const pad = n.padStart(2, "0");
+  if (mode === "plain") return n;
+  if (mode === "bracket") return `[${n}]`;
+  if (mode === "paren") return `(${n})`;
+  if (mode === "padded") return pad;
+  if (mode === "hash") return `#${n}`;
+  if (mode === "custom") {
+    const tpl = String(Zotero.Prefs.get(`${config.addonRef}.numberCustomTemplate`) || "[{n}]").trim() || "[{n}]";
+    return tpl.replace(/\{0n\}/g, pad).replace(/\{n\}/g, n);
+  }
+  return `${n}.`;
+}
+
+/**
+ * Watches numbering preferences and updates rendered card badges live without restart.
+ */
+export function observeNumberFormat(body: HTMLElement): () => void {
+  if (typeof Zotero?.Prefs?.registerObserver !== "function") return () => {};
+  const refresh = () => {
+    const rows = Array.from(body.querySelectorAll?.(".reference-item") || []) as unknown as HTMLElement[];
+    for (const row of rows) {
+      const num = Number(row.dataset?.referenceNumber);
+      const node = row.querySelector?.<HTMLElement>(".reference-number");
+      if (Number.isSafeInteger(num) && num > 0 && node) node.textContent = formatReferenceNumber(num);
+    }
+  };
+  const ids = [
+    Zotero.Prefs.registerObserver(`${config.addonRef}.numberFormat`, refresh),
+    Zotero.Prefs.registerObserver(`${config.addonRef}.numberCustomTemplate`, refresh),
+  ];
+  return () => {
+    for (const id of ids) { try { Zotero.Prefs.unregisterObserver(id); } catch {} }
+  };
+}
+
+/**
  * Decides whether the raw citation `.reference-text` adds information beyond `.reference-title`.
  * In compact/standard modes, redundant raw text is suppressed so titles never appear twice.
  */
@@ -20,7 +62,29 @@ export function shouldShowRawCitationText(ref: ItemBaseInfo, density: string): b
 }
 
 /**
- * Populates interactive OA, quick-copy DOI, and cyclable in-text mention badges
+ * Resolves the clearest journal / venue name for a reference, upgrading abbreviated
+ * names when a matched local Zotero item carries the full publication title.
+ */
+export function resolveJournalName(ref: ItemBaseInfo): string {
+  const fromRef = String(ref.publicationVenue || (ref as any).primaryVenue || "").trim();
+  const localItem = ref._item as any;
+  let fromLocal = "";
+  if (localItem && typeof localItem.getField === "function") {
+    try {
+      fromLocal = String(
+        localItem.getField("publicationTitle") ||
+        localItem.getField("proceedingsTitle") ||
+        localItem.getField("bookTitle") ||
+        "",
+      ).trim();
+    } catch { /* ignore */ }
+  }
+  if (fromLocal && (!fromRef || fromLocal.length > fromRef.length)) return fromLocal;
+  return fromRef;
+}
+
+/**
+ * Populates interactive journal/venue, OA, quick-copy DOI, and cyclable in-text mention badges
  * inside a reference card's metadata row.
  */
 export function appendCardMetadataBadges(
@@ -31,6 +95,14 @@ export function appendCardMetadataBadges(
   views: Views,
   getParent: () => Zotero.Item,
 ): void {
+  const venueName = resolveJournalName(ref);
+  if (venueName) {
+    const venue = doc.createElement("span");
+    venue.className = "reference-venue";
+    venue.textContent = venueName;
+    venue.title = venueName;
+    metadata.append(venue);
+  }
   if (ref.mentionCount && ref.mentionCount > 0) {
     const pages = Array.isArray(ref.mentionPages) ? ref.mentionPages : [];
     const badge = doc.createElement(pages.length ? "button" : "span");

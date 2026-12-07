@@ -212,6 +212,16 @@ export async function performReferences(
   const literatureType = panel.getAttribute("data-refflow-type") || "References";
   if (!cacheOnly) {
     label.textContent = `${getString("relatedbox-loading")} [${initialSource}]`;
+    const grid = panel.querySelector("#related-grid") as HTMLElement | null;
+    if (grid && !(panel as any).references?.length && typeof panel.ownerDocument?.createElement === "function") {
+      grid.replaceChildren();
+      for (let i = 0; i < 4; i++) {
+        const sk = panel.ownerDocument.createElement("div");
+        sk.className = "refflow-skeleton-row";
+        sk.innerHTML = `<span class="refflow-sk-num"></span><div class="refflow-sk-body"><span class="refflow-sk-line"></span><span class="refflow-sk-line is-short"></span></div>`;
+        grid.append(sk);
+      }
+    }
   }
   const details = panel.querySelector("#refflow-source-details") as HTMLDetailsElement | undefined;
   if (!cacheOnly && details && Zotero.Prefs.get(`${config.addonRef}.showSourceDetails`) !== false) {

@@ -59,10 +59,12 @@ pref("extensions.zotero.__addonRef__.quickAction.import-selected", true);
 pref("extensions.zotero.__addonRef__.quickAction.import-all", true);
 pref("extensions.zotero.__addonRef__.quickAction.rollback", true);
 
-pref("extensions.zotero.__addonRef__.showFilterBar", true);
+pref("extensions.zotero.__addonRef__.showFilterBar", false);
 pref("extensions.zotero.__addonRef__.showCardOABadge", true);
 pref("extensions.zotero.__addonRef__.showCardQuickCopy", true);
 pref("extensions.zotero.__addonRef__.cardDensity", "standard");
+pref("extensions.zotero.__addonRef__.numberFormat", "dot");
+pref("extensions.zotero.__addonRef__.numberCustomTemplate", "[{n}]");
 pref("extensions.zotero.__addonRef__.tipUseNativeTheme", true);
 pref("extensions.zotero.__addonRef__.import.createSubCollection", true);
 pref("extensions.zotero.__addonRef__.import.createManifestNote", true);

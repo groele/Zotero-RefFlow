@@ -7,7 +7,7 @@ import { JournalCommitPendingError, JournalUnavailableError } from "./batchJourn
 import { importFailureText, importErrorText, importSummaryText } from "./importErrors";
 import { navigateToPdfReference } from "./readerNavigation";
 import type BatchResults from "./batchResults";
-import { appendCardMetadataBadges, shouldShowRawCitationText } from "./referenceCardBadges";
+import { appendCardMetadataBadges, formatReferenceNumber, shouldShowRawCitationText } from "./referenceCardBadges";
 
 export interface CardRowContext {
   views: Views;
@@ -67,7 +67,7 @@ export function createReferenceCardRow(
   marker.className = "reference-marker";
   const numberNode = doc.createElement("span");
   numberNode.className = "reference-number";
-  numberNode.textContent = `${number}.`;
+  numberNode.textContent = formatReferenceNumber(number);
   numberNode.title = ref.page
     ? getString("cards-locate-in-pdf", { args: { page: ref.page } })
     : `${getString("cards-number-label")} ${number}`;
@@ -88,8 +88,9 @@ export function createReferenceCardRow(
   const age = Math.max(0, new Date().getFullYear() - Number(ref.year || 2000));
   dot.style.backgroundColor = ref._item
     ? "var(--color-accent, #3678b5)"
-    : `hsl(210 30% ${Math.min(85, 40 + age * 2)}%)`;
+    : `hsl(210 24% ${Math.min(82, 52 + age * 1.5)}%)`;
   dot.title = ref._item ? getString("cards-in-library") : String(ref.year || "");
+  if (ref._item) row.classList.add("in-library");
 
   const content = doc.createElement("div");
   content.className = "reference-description";
@@ -116,15 +117,16 @@ export function createReferenceCardRow(
   clamp(title);
   const about = doc.createElement("span");
   about.className = "reference-about";
+  const authors = (ref.authors || []).filter(Boolean);
+  const authorDisplay = authors.length > 2 ? `${authors[0]} et al.` : authors.join(", ");
   about.textContent = [
-    (ref.authors || []).slice(0, 3).join(" / "),
+    authorDisplay,
     ref.year,
-    ref.publicationVenue,
     (ref as any).citationCount !== undefined ? `${getString("cards-cited")} ${(ref as any).citationCount}` : "",
   ]
     .filter(Boolean)
     .join(" · ");
-  about.title = about.textContent;
+  about.title = [authors.join(", "), ref.year, ref.publicationVenue].filter(Boolean).join(" · ");
   clamp(about);
   const metadata = doc.createElement("div");
   metadata.className = "reference-metadata";
@@ -195,6 +197,7 @@ export function createReferenceCardRow(
         actionIcon(action, "open", getString("cards-show-library"));
         dot.style.backgroundColor = "var(--color-accent, #3678b5)";
         dot.title = getString("cards-in-library");
+        row.classList.add("in-library");
         row.style.opacity = "1";
         ctx.invalidateLibraryMatches();
       }
@@ -249,10 +252,19 @@ export function createReferenceCardRow(
   });
 
   marker.append(numberNode);
-  citation.append(marker, text);
-  heading.append(dot, title, action);
-  content.append(heading, metadata);
-  row.append(citation, content);
+  const metaRow = doc.createElement("div");
+  metaRow.className = "reference-meta-row";
+  const dotCell = doc.createElement("div");
+  dotCell.className = "reference-dot-cell";
+  dotCell.append(dot);
+  metaRow.append(dotCell, metadata);
+  heading.append(marker, title, action);
+  content.append(heading, metaRow);
+  if (showRawText) {
+    citation.append(text);
+    content.append(citation);
+  }
+  row.append(content);
 
   row.addEventListener("click", (event) => ctx.select(ctx.refs.indexOf((row as any).reference), event));
   row.addEventListener("dblclick", () => ctx.open((row as any).reference));

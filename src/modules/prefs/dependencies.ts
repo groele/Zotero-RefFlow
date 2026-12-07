@@ -29,10 +29,12 @@ export const RESETTABLE_PREFS: ReadonlyArray<readonly [string, boolean | number 
   ["type", "References"],
   ["downloadOA", false],
   ["showSourceDetails", true],
-  ["showFilterBar", true],
+  ["showFilterBar", false],
   ["showCardOABadge", true],
   ["showCardQuickCopy", true],
   ["cardDensity", "standard"],
+  ["numberFormat", "dot"],
+  ["numberCustomTemplate", "[{n}]"],
   ["tipUseNativeTheme", true],
   ["import.createSubCollection", true],
   ["import.createManifestNote", true],
@@ -119,6 +121,8 @@ export function bindPreferenceDependencies(
 
   const switches = ["save-pdf-references", "save-api-references"].map((id) => byId(id));
   const autoRefreshChild = byId<HTMLInputElement>("not-auto-refresh-item-types");
+  const numberFormatSel = byId<HTMLSelectElement>("number-format");
+  const numberCustomInput = byId<HTMLInputElement>("number-custom");
   const graphHeightInput = byId<HTMLInputElement>("graph-view-height");
   const opacityInput = byId<HTMLInputElement>("not-in-library-opacity");
   const opacityOutput = byId<HTMLOutputElement>("not-in-library-opacity-val");
@@ -175,7 +179,20 @@ export function bindPreferenceDependencies(
     }
     setContainerDisabled(root, "zrf-sub-tip", !tipOn);
     setBannerVisible(root, "zrf-off-tip", !tipOn);
+
+    const isCustomNum = String(Zotero.Prefs.get(key("numberFormat")) || "dot") === "custom";
+    setControlDisabled(numberCustomInput, !isCustomNum);
+    setContainerDisabled(root, "zrf-sub-number-custom", !isCustomNum);
   };
+
+  const onNumberFormatChange = () => {
+    const val = String((numberFormatSel as any)?.selectedItem?.getAttribute?.("value") ?? numberFormatSel?.value ?? "dot");
+    Zotero.Prefs.set(key("numberFormat"), val);
+    updateDependencies();
+    setStatusFeedback(root, "prefs-status-saved");
+  };
+  numberFormatSel?.addEventListener("command", onNumberFormatChange, { signal });
+  numberFormatSel?.addEventListener("change", onNumberFormatChange, { signal });
 
   graphHeightInput?.addEventListener(
     "change",
@@ -279,6 +296,7 @@ export function bindPreferenceDependencies(
     "autoRefresh",
     "isShowTip",
     "tipUseNativeTheme",
+    "numberFormat",
     "graphView.enable",
     ...cacheInputs.map((el) => el.dataset.cacheDuration!),
     ...capacityInputs.map((el) => el.dataset.cacheCapacity!),

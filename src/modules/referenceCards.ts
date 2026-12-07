@@ -16,6 +16,7 @@ import { remountVirtualWindow, measureAverageRowHeight } from "./referenceCardsV
 import { ReferenceToolbar } from "./referenceToolbar";
 import { formatReferences } from "./referenceExport";
 import { matchesReferenceQuery, parseReferenceQuery } from "./referenceSearch";
+import { observeNumberFormat, resolveJournalName } from "./referenceCardBadges";
 
 /** Compact reference cards and selection behavior aligned with the supplied XPI. */
 export default class ReferenceCards {
@@ -105,7 +106,7 @@ export default class ReferenceCards {
     };
     grid.addEventListener("scroll", onScroll, { passive: true });
     this.cleanup.push(() => { if (this.scrollRaf) win.cancelAnimationFrame(this.scrollRaf); grid.removeEventListener("scroll", onScroll); });
-    this.cleanup.push(() => search.removeEventListener("input", onInput), () => search.removeEventListener("keydown", onKeyDown), () => grid.removeEventListener("contextmenu", onContextMenu));
+    this.cleanup.push(() => search.removeEventListener("input", onInput), () => search.removeEventListener("keydown", onKeyDown), () => grid.removeEventListener("contextmenu", onContextMenu), observeNumberFormat(body));
   }
 
   dispose() { if (this.disposed) return; this.disposed = true; this.toolbar.dispose(); this.cleanup.forEach(cleanupSync); this.cleanup = []; for (const menu of this.menus) cleanupSync(() => menu.remove()); this.menus.clear(); globalThis.clearTimeout(this.searchTimer); this.clear(); }
@@ -132,6 +133,10 @@ export default class ReferenceCards {
       action.disabled = Boolean(!found && !editable);
       const dot = row.querySelector<HTMLElement>(".reference-state")!;
       dot.style.backgroundColor = found ? "var(--color-accent, #3678b5)" : "var(--color-secondary, #9ca3af)"; dot.title = found ? getString("cards-in-library") : String(ref.year || "");
+      row.classList?.toggle?.("in-library", Boolean(found));
+      const venueEl = row.querySelector<HTMLElement>(".reference-venue");
+      const fullVenue = resolveJournalName(ref);
+      if (fullVenue && venueEl && venueEl.textContent !== fullVenue) { venueEl.textContent = fullVenue; venueEl.title = fullVenue; }
       row.style.opacity = found ? "1" : String(Zotero.Prefs.get(`${config.addonRef}.notInLibarayOpacity`) || "1");
       let warning = row.querySelector<HTMLElement>(".reference-retracted");
       if (ref.retraction?.isRetracted) { if (!warning) { warning = row.ownerDocument.createElement("span"); warning.className = "reference-retracted"; row.querySelector(".reference-description")!.prepend(warning); } warning.textContent = getString("relatedbox-retracted-badge"); warning.title = ref.retraction.reason || ""; }
@@ -188,34 +193,22 @@ export default class ReferenceCards {
     for (const row of this.rows) { const ref = (row as any).reference as ItemBaseInfo; row.hidden = !this.matches(ref); if (row.hidden) this.selected.delete(ref); }
     const visible = this.visible(); visible.forEach((row, index) => { row.setAttribute("aria-posinset", String(index + 1)); row.setAttribute("aria-setsize", String(visible.length)); });
     this.updateSelection(); this.label().textContent = `${visible.length} / ${this.rows.length} · ${this.body.getAttribute("data-refflow-result-source") || ""}`;
+    const hitEl = this.body.querySelector<HTMLElement>(".refflow-search-hit");
+    if (hitEl) { const active = Boolean(this.search.value.trim() || this.filterMode !== "all"); hitEl.hidden = !active; if (active) hitEl.textContent = `${visible.length}/${this.rows.length}`; }
     if (this.empty) this.empty.hidden = this.visible().length > 0 || this.rows.length === 0;
   }
 
   private rowContext(): CardRowContext {
     const self = this;
     return {
-      views: this.views,
-      body: this.body,
-      virtual: this.virtual,
-      get rowHeight() { return self.rowHeight; },
-      batchResults: this.batchResults,
-      selected: this.selected,
-      rows: this.rows,
-      refs: this.refs,
-      getTip: () => this.tip,
-      setTip: (tip) => { this.tip = tip; },
-      clearTip: () => this.clearTip(),
-      setHoverTimer: (timer) => { this.hoverTimer = timer; },
-      getHoverTimer: () => this.hoverTimer,
-      select: (index, event) => this.select(index, event),
-      open: (ref) => this.open(ref),
-      filtered: () => this.filtered(),
-      visible: () => this.visible(),
-      updateSelection: () => this.updateSelection(),
-      showJournal: () => { void this.journalStatus.show(); },
-      label: () => this.label(),
-      invalidateLibraryMatches: () => this.invalidateLibraryMatches(),
-      parent: () => this.parent(),
+      views: this.views, body: this.body, virtual: this.virtual, get rowHeight() { return self.rowHeight; },
+      batchResults: this.batchResults, selected: this.selected, rows: this.rows, refs: this.refs,
+      getTip: () => this.tip, setTip: (tip) => { this.tip = tip; }, clearTip: () => this.clearTip(),
+      setHoverTimer: (timer) => { this.hoverTimer = timer; }, getHoverTimer: () => this.hoverTimer,
+      select: (index, event) => this.select(index, event), open: (ref) => this.open(ref),
+      filtered: () => this.filtered(), visible: () => this.visible(), updateSelection: () => this.updateSelection(),
+      showJournal: () => { void this.journalStatus.show(); }, label: () => this.label(),
+      invalidateLibraryMatches: () => this.invalidateLibraryMatches(), parent: () => this.parent(),
       onVirtualJump: (refNext, focus) => {
         if (!this.listCurrent) return;
         this.windowStart = Math.max(0, this.filtered().indexOf(refNext) - 8);

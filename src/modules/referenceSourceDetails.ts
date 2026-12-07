@@ -41,7 +41,10 @@ export function renderReferenceSourceDetails(
     summary = doc.createElement("summary");
     details.append(summary);
   }
-  summary.textContent = getString("cards-source-details");
+  const summarySuffix = evidence.source
+    ? ` · ${evidence.source}${Number.isSafeInteger(evidence.count) ? ` (${evidence.count})` : ""}`
+    : "";
+  summary.textContent = `${getString("cards-source-details")}${summarySuffix}`;
   if (controls && controls.parentElement === details && typeof (summary as any).after === "function") {
     (summary as any).after(controls);
   }
@@ -59,8 +62,6 @@ export function renderReferenceSourceDetails(
       : evidence.latestAttempt.partial ? "partial" : "success"
     : "";
   details.dataset.latestStatus = latestStatus;
-
-  summary.textContent = getString("cards-source-details");
 
   const selected = doc.createElement("p");
   selected.textContent = getString("cards-source-selected", { source: evidence.source });

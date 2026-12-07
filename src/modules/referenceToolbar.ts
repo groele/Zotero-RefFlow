@@ -107,12 +107,16 @@ export class ReferenceToolbar {
 
     this.selectionBar.append(this.selCountLabel, selActions);
     this.root.append(this.filterBar, this.selectionBar);
+    if (typeof Zotero?.Prefs?.registerObserver === "function") {
+      const obs = Zotero.Prefs.registerObserver(`${config.addonRef}.showFilterBar`, () => this.sync());
+      this.cleanup.push(() => { try { Zotero.Prefs.unregisterObserver(obs); } catch {} });
+    }
     this.sync();
   }
 
   public sync(): void {
     if (!this.root || !this.sortBtn || !this.importBtn || !this.selectionBar || !this.selCountLabel) return;
-    const showBar = Zotero.Prefs.get(`${config.addonRef}.showFilterBar`) !== false;
+    const showBar = Zotero.Prefs.get(`${config.addonRef}.showFilterBar`) === true;
     const refs = this.host.getAllRefs();
     const selected = this.host.getSelectedRefs();
     this.root.hidden = !showBar || refs.length === 0;
