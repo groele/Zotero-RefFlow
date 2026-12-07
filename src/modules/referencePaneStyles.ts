@@ -86,6 +86,28 @@ export function addReferencePaneStyles(doc: Document = document): void {
         .zotero-editpane-related .header button:hover {
           background: var(--material-button-background-hover, #e8e8e8);
         }
+        .refflow-toolbar-wrap {display:flex;flex-direction:column;gap:4px;margin:2px 0 6px;}
+        .refflow-toolbar-wrap[hidden],.refflow-selection-bar[hidden],.refflow-filter-chip[hidden] {display:none!important;}
+        .refflow-filter-bar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;}
+        .refflow-filter-chips {display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0;}
+        .refflow-filter-actions {display:flex;align-items:center;gap:4px;flex:none;}
+        .refflow-filter-chip {appearance:none;padding:2px 7px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:transparent;color:inherit;font-size:11.5px;line-height:1.35;cursor:pointer;opacity:.82;}
+        .refflow-filter-chip:hover {opacity:1;background:color-mix(in srgb,currentColor 6%,transparent);}
+        .refflow-filter-chip.is-active {opacity:1;font-weight:600;color:var(--color-accent,#245ac7);border-color:var(--color-accent,#245ac7);background:color-mix(in srgb,var(--color-accent,#245ac7) 12%,transparent);}
+        .refflow-filter-chip.is-danger {color:var(--color-red,#b42318);border-color:color-mix(in srgb,var(--color-red,#b42318) 45%,transparent);}
+        .refflow-selection-bar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:4px 6px;border-radius:6px;border:1px solid color-mix(in srgb,var(--color-accent,#245ac7) 30%,transparent);background:color-mix(in srgb,var(--color-accent,#245ac7) 8%,transparent);font-size:11.5px;}
+        .refflow-sel-count {font-weight:600;color:var(--color-accent,#245ac7);}
+        .refflow-sel-actions {display:flex;align-items:center;flex-wrap:wrap;gap:4px;}
+        .refflow-mini-btn {appearance:none;padding:2px 7px;border-radius:4px;border:1px solid color-mix(in srgb,currentColor 20%,transparent);background:color-mix(in srgb,currentColor 3%,transparent);color:inherit;font-size:11.5px;line-height:1.35;cursor:pointer;}
+        .refflow-mini-btn:hover:not(:disabled) {background:color-mix(in srgb,currentColor 8%,transparent);}
+        .refflow-mini-btn:disabled {opacity:.45;cursor:not-allowed;}
+        .refflow-mini-btn.is-accent {color:var(--color-accent,#245ac7);border-color:color-mix(in srgb,var(--color-accent,#245ac7) 42%,transparent);background:color-mix(in srgb,var(--color-accent,#245ac7) 10%,transparent);font-weight:500;}
+        .zotero-editpane-related[data-refflow-item-id] .reference-metadata {display:flex;align-items:center;flex-wrap:wrap;gap:4px;}
+        .zotero-editpane-related[data-refflow-item-id] .reference-oa-badge {appearance:none;padding:0 5px;border-radius:4px;border:1px solid light-dark(rgba(21,128,61,.35),rgba(74,222,128,.4));background:light-dark(rgba(21,128,61,.1),rgba(74,222,128,.14));color:light-dark(#15803d,#4ade80);font-size:10.5px;font-weight:700;line-height:1.5;cursor:pointer;}
+        .zotero-editpane-related[data-refflow-item-id] .reference-copy-doi {appearance:none;padding:0 5px;border-radius:4px;border:1px solid color-mix(in srgb,currentColor 20%,transparent);background:transparent;color:inherit;font-size:10.5px;line-height:1.5;opacity:0;cursor:pointer;transition:opacity .12s ease;}
+        .zotero-editpane-related[data-refflow-item-id] .reference-item:hover .reference-copy-doi,
+        .zotero-editpane-related[data-refflow-item-id] .reference-item:focus-within .reference-copy-doi {opacity:.78;}
+        .zotero-editpane-related[data-refflow-item-id] .reference-copy-doi:hover {opacity:1;}
       `
     },
   });

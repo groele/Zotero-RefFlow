@@ -3,6 +3,7 @@ import { registerPrefsScripts, registerPrefs, unregisterPrefs } from "./modules/
 import Views from "./modules/views";
 import ConnectedPapers from "./modules/connectedpapers";
 import { restoreLegacySidebarLayout } from "./modules/sidebarLayout";
+import { attachMultiItemMenu } from "./modules/multiItemActions";
 import type Addon from "./addon";
 import { cleanupSync, cleanupAsync } from "./utils/lifecycle";
 import { migrateRefNexusPreferences } from "./utils/identityMigration";
@@ -15,6 +16,7 @@ let initializingViews: Promise<Views> | undefined;
 let shuttingDown = false;
 let activeViews: Views | undefined;
 const graphs = new Map<Window, ConnectedPapers>();
+const multiMenus = new Map<Window, () => void>();
 let graphPaneID: string | undefined;
 
 function registerGraphPane() {
@@ -89,6 +91,7 @@ function onMainWindowLoad(win: Window): Promise<void> {
     if (!current()) return;
     restoreLegacySidebarLayout(win.document);
     views.attachWindow(win);
+    multiMenus.set(win, attachMultiItemMenu(views, win));
     const graph = new ConnectedPapers(views, win);
     graphs.set(win, graph);
     try {
@@ -96,7 +99,7 @@ function onMainWindowLoad(win: Window): Promise<void> {
       if (!current()) { graph.shutdown(); graphs.delete(win); return; }
       initializedWindows.add(win);
     } catch (error) {
-      graph.shutdown(); graphs.delete(win); views.detachWindow(win);
+      graph.shutdown(); graphs.delete(win); multiMenus.get(win)?.(); multiMenus.delete(win); views.detachWindow(win);
       throw error;
     }
   })().finally(() => {
@@ -113,6 +116,8 @@ async function onMainWindowUnload(win: Window): Promise<void> {
     initializedWindows.delete(win);
     cleanupSync(() => activeViews?.detachWindow(win));
   }
+  cleanupSync(() => multiMenus.get(win)?.());
+  multiMenus.delete(win);
   cleanupSync(() => graphs.get(win)?.shutdown());
   graphs.delete(win);
 
@@ -123,6 +128,8 @@ async function onShutdown(): Promise<void> {
   shuttingDown = true;
   addon.data.alive = false;
   for (const controller of windowControllers.values()) cleanupSync(() => controller.abort());
+  for (const disposeMenu of multiMenus.values()) cleanupSync(disposeMenu);
+  multiMenus.clear();
   for (const graph of graphs.values()) cleanupSync(() => graph.shutdown());
   graphs.clear();
   await Promise.allSettled([...loadingWindows.values(), ...(initializingViews ? [initializingViews] : [])]);

@@ -3,9 +3,17 @@
   "maxSourceLines": 360,
   "capturedAt": "2026-11-06",
   "debtCleared": true,
-  "note": "RefFlow source architecture fully compliant with §5.9. All 89 source files in src/ strictly <= 360 lines. Historical debt cleared; baseline freeze table is now empty.",
-  "lastReleasedVersion": "17.0.7",
+  "note": "RefFlow source architecture fully compliant with §5.9. All 99 source files in src/ strictly <= 360 lines. Historical debt cleared; baseline freeze table is now empty.",
+  "lastReleasedVersion": "17.1.0",
   "splitHistory": [
+    {
+      "version": "17.1.0",
+      "date": "2026-12-07",
+      "resolved": [
+        "UI/UX: Redesigned preferences UI to align with Zotero BridgeFlow (6 underline horizontal tabs, brand header, live status pill, overview banner, disabled banners, 40px golden baseline cards, and storage maintenance list); modularized src/modules/prefs/* controllers",
+        "Feature: Added compact sidebar filter chips bar with live counts, multi-select action bar, card OA badge & quick copy DOI button, BibTeX/RIS/Markdown/CSV export engine, configurable batch/single import policies, online API health probes, and multi-item batch prefetch & shared-reference co-citation discovery"
+      ]
+    },
     {
       "version": "17.0.1",
       "date": "2026-11-18",

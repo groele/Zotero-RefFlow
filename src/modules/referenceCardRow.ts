@@ -129,7 +129,36 @@ export function createReferenceCardRow(
   const metadata = doc.createElement("div");
   metadata.className = "reference-metadata";
   metadata.append(about);
-  metadata.hidden = !about.textContent;
+  if ((ref.isOA || ref.oaUrl) && Zotero.Prefs.get(`${config.addonRef}.showCardOABadge`) !== false) {
+    const oa = doc.createElement("button");
+    oa.type = "button";
+    oa.className = "reference-oa-badge";
+    oa.textContent = "OA";
+    oa.title = ref.oaUrl ? getString("cards-open-oa") || ref.oaUrl : getString("cards-oa-available") || "Open Access";
+    oa.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const target = ref.oaUrl || ref.url;
+      if (target && /^https?:\/\//i.test(target)) Zotero.launchURL(target);
+    });
+    metadata.append(oa);
+  }
+  if (ref.identifiers?.DOI && Zotero.Prefs.get(`${config.addonRef}.showCardQuickCopy`) !== false) {
+    const copyDoi = doc.createElement("button");
+    copyDoi.type = "button";
+    copyDoi.className = "reference-copy-doi";
+    copyDoi.textContent = "DOI";
+    copyDoi.title = getString("cards-copy-doi") || "Copy DOI";
+    copyDoi.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const doi = ((row as any).reference as ItemBaseInfo)?.identifiers?.DOI;
+      if (!doi) return;
+      ctx.views.utils.copyText(doi, false);
+      copyDoi.textContent = "✓";
+      globalThis.setTimeout(() => { if (copyDoi.isConnected) copyDoi.textContent = "DOI"; }, 900);
+    });
+    metadata.append(copyDoi);
+  }
+  metadata.hidden = !about.textContent && (metadata.children?.length ?? 0) <= 1;
   if (ref.retraction?.isRetracted) {
     const warning = doc.createElement("span");
     warning.className = "reference-retracted";
@@ -179,10 +208,10 @@ export function createReferenceCardRow(
           {
             owner: ctx.body,
             collections,
-            downloadOA: false,
+            downloadOA: Boolean(Zotero.Prefs.get(`${config.addonRef}.import.downloadOAOnSingle`)),
             createSubCollection: false,
             createManifestNote: false,
-            resolveMissingDOI: true,
+            resolveMissingDOI: Zotero.Prefs.get(`${config.addonRef}.import.resolveMissingDOI`) !== false,
           },
           [ctx.refs.indexOf(liveRef) + 1],
         );

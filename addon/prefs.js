@@ -58,3 +58,13 @@ pref("extensions.zotero.__addonRef__.quickAction.open", true);
 pref("extensions.zotero.__addonRef__.quickAction.import-selected", true);
 pref("extensions.zotero.__addonRef__.quickAction.import-all", true);
 pref("extensions.zotero.__addonRef__.quickAction.rollback", true);
+
+pref("extensions.zotero.__addonRef__.showFilterBar", true);
+pref("extensions.zotero.__addonRef__.showCardOABadge", true);
+pref("extensions.zotero.__addonRef__.showCardQuickCopy", true);
+pref("extensions.zotero.__addonRef__.import.createSubCollection", true);
+pref("extensions.zotero.__addonRef__.import.createManifestNote", true);
+pref("extensions.zotero.__addonRef__.import.resolveMissingDOI", true);
+pref("extensions.zotero.__addonRef__.import.downloadOAOnSingle", false);
+pref("extensions.zotero.__addonRef__.import.autoTag", "");
+pref("extensions.zotero.__addonRef__.unpaywallEmail", "");

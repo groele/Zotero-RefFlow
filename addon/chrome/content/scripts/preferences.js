@@ -6,6 +6,7 @@
   if (!owner?.data.alive) return;
   let root;
   let disposed = false;
+  let observer;
 
   function onClick(event) {
     if (disposed || !owner.data.alive || event.defaultPrevented || event.button !== 0) return;
@@ -17,21 +18,22 @@
   }
 
   function onChange(event) {
-    const action=event.target?.dataset?.refflowQuickAction;
-    if(action && root?.contains(event.target)) {
-      Zotero.Prefs.set("__addonRef__.quickAction."+action,Boolean(event.target.checked));
+    const action = event.target?.dataset?.refflowQuickAction;
+    if (action && root?.contains(event.target)) {
+      Zotero.Prefs.set("__addonRef__.quickAction." + action, Boolean(event.target.checked));
       owner.views?.closeQuickMenus();
       return;
     }
-    if(event.target?.id==="__addonRef__-show-source-details") {
-      Zotero.Prefs.set("__addonRef__.showSourceDetails",Boolean(event.target.checked));
+    if (event.target?.id === "__addonRef__-show-source-details") {
+      Zotero.Prefs.set("__addonRef__.showSourceDetails", Boolean(event.target.checked));
       owner.views?.updateSourceDetailsVisibility();
     }
   }
+
   function init() {
-    if (disposed || !owner.data.alive) return;
+    if (disposed || !owner.data.alive) return false;
     const next = document.getElementById(rootID);
-    if (!next || next === root) return;
+    if (!next || next === root) return Boolean(next);
     root?.removeEventListener("click", onClick);
     root?.removeEventListener("command", onChange);
     root = next;
@@ -40,6 +42,7 @@
     Promise.resolve().then(() => {
       if (!disposed && owner.data.alive) return owner.hooks.onPrefsEvent("load", { window });
     }).catch(error => Zotero.logError(error));
+    return true;
   }
 
   function onLoad(event) {
@@ -53,6 +56,8 @@
   function dispose() {
     if (disposed) return;
     disposed = true;
+    observer?.disconnect();
+    observer = undefined;
     root?.removeEventListener("click", onClick);
     root?.removeEventListener("command", onChange);
     document.removeEventListener("load", onLoad, true);
@@ -67,5 +72,13 @@
   document.addEventListener("load", onLoad, true);
   document.addEventListener("unload", onUnload, true);
   window.addEventListener("unload", dispose);
-  init();
+  if (!init() && typeof MutationObserver === "function" && document.documentElement) {
+    observer = new MutationObserver(() => {
+      if (init()) {
+        observer?.disconnect();
+        observer = undefined;
+      }
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  }
 })();

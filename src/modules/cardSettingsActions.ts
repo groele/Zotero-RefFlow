@@ -67,9 +67,10 @@ export async function executeCardSettingsAction(
         owner: ctx.body,
         collections,
         downloadOA: Boolean(Zotero.Prefs.get(`${config.addonRef}.downloadOA`)),
-        createSubCollection: true,
-        createManifestNote: true,
-        resolveMissingDOI: true,
+        createSubCollection: Zotero.Prefs.get(`${config.addonRef}.import.createSubCollection`) !== false,
+        createManifestNote: Zotero.Prefs.get(`${config.addonRef}.import.createManifestNote`) !== false,
+        resolveMissingDOI: Zotero.Prefs.get(`${config.addonRef}.import.resolveMissingDOI`) !== false,
+        autoTag: String(Zotero.Prefs.get(`${config.addonRef}.import.autoTag`) || "").trim() || undefined,
       },
       chosen.map((ref) => all.indexOf(ref) + 1)
     );

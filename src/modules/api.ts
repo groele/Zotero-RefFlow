@@ -52,7 +52,8 @@ class API {
     const clean = CitationVerifier.normalizeDOI(doi);
     if (!clean || signal?.aborted) return undefined;
     const doiPath = clean.split("/").map(seg => encodeURIComponent(seg)).join("/");
-    const url = `https://api.unpaywall.org/v2/${doiPath}?email=refflow@groele.github.io`;
+    const email = String(Zotero.Prefs.get(`${config.addonRef}.unpaywallEmail`) || "").trim() || "refflow@groele.github.io";
+    const url = `https://api.unpaywall.org/v2/${doiPath}?email=${encodeURIComponent(email)}`;
     try {
       const res = await this.requests.get(url, "json", {}, signal);
       const mapped = this.Info.unpaywall(res);

@@ -142,9 +142,14 @@ test('§3 preferences.xhtml has zero hardcoded UI strings (100% Fluent driven)',
   const missingL10n = summaries.filter((s) => !s[0].includes('data-l10n-id=')).map((s) => s[0]);
   assert.deepEqual(missingL10n, [], `summaries missing data-l10n-id: ${missingL10n.join(', ')}`);
 
-  // Verify details cards: exactly first card is open
-  const openCount = (xhtml.match(/<html:details[^>]*open/g) || []).length;
-  assert.equal(openCount, 1, `exactly one details card must be open by default, found ${openCount}`);
+  // Verify BridgeFlow-aligned horizontal tablist: 6 tabs, 6 panels, exactly 1 active by default
+  assert.ok(xhtml.includes('role="tablist"'), 'preferences.xhtml must declare role="tablist"');
+  const tabCount = (xhtml.match(/role="tab"/g) || []).length;
+  const panelCount = (xhtml.match(/role="tabpanel"/g) || []).length;
+  assert.equal(tabCount, 6, `expected 6 preference tabs, found ${tabCount}`);
+  assert.equal(panelCount, 6, `expected 6 preference panels, found ${panelCount}`);
+  const activeTabCount = (xhtml.match(/role="tab"[^>]*aria-selected="true"/g) || []).length;
+  assert.equal(activeTabCount, 1, `exactly one preference tab must be active by default, found ${activeTabCount}`);
 
   // Verify no hardcoded versions or empty placeholders in FTL catalogues across 3 languages
   for (const lang of ['en-US', 'zh-CN', 'it-IT']) {
@@ -154,7 +159,7 @@ test('§3 preferences.xhtml has zero hardcoded UI strings (100% Fluent driven)',
     assert.equal(ftl.includes('{ "" }'), false, `empty placeholder { "" } found in ${lang}/preferences.ftl`);
   }
 
-  t.diagnostic('preferences.xhtml confirmed 100% Fluent driven with first-card open rule and zero hardcoded versions');
+  t.diagnostic('preferences.xhtml confirmed 100% Fluent driven with BridgeFlow-aligned 6-tab layout and zero hardcoded versions');
 });
 
 test('§3 source filenames carry no version numbers or transient prefixes', () => {

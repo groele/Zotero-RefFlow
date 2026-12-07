@@ -216,9 +216,7 @@ export function registerReferenceItemPane(views: Views): string | undefined {
       controls.style.gap = "6px";
       controls.classList.add("refflow-status");
       controls.id = "refflow-controls";
-      source.hidden = true;
       refresh.hidden = true;
-      force.hidden = true;
       controls.append(count, source, refresh, force, cancel);
 
       const sourceDetails = body.ownerDocument.createElement("details");

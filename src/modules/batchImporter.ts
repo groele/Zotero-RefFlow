@@ -15,6 +15,7 @@ export interface BatchImportOptions {
   allowMetadataWithoutDOI?:boolean;
   createSubCollection?: boolean;
   createManifestNote?: boolean;
+  autoTag?: string;
   translatorTimeoutMs?: number;
   collections?: number[];
   relatedParents?: Zotero.Item[];
@@ -233,7 +234,11 @@ export class BatchImporter {
               if(target.deleted||target.libraryID!==record.libraryID)throw new ImportError('destination','Matched item is no longer available in the target library');
               if(!isNew&&doi){const existingDOI=getItemDOI(target);if(existingDOI&&existingDOI!==doi)throw new ImportError('identity','Matched local item has a conflicting DOI');if(!existingDOI)applyItemDOI(target,doi);}
               await initialize();
-              if(isNew){await target.save({skipSelect:true});record.createdIDs.push(target.id);}
+              if(isNew){
+                const tag = String(options.autoTag || "").trim();
+                if (tag && typeof target.addTag === "function") target.addTag(tag);
+                await target.save({skipSelect:true});record.createdIDs.push(target.id);
+              }
               for(const colID of collections) {
                 if(!target.getCollections().includes(colID)) {
                   target.addToCollection(colID);

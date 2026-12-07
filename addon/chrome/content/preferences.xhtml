@@ -1,228 +1,245 @@
 <linkset>
   <html:link rel="localization" href="__addonRef__-preferences.ftl" />
 </linkset>
-<vbox id="zotero-prefpane-__addonRef__" class="refflow-preferences">
-  <html:header class="refflow-pref-header">
-    <html:div class="refflow-pref-brand">
-      <html:h1>__addonName__</html:h1>
-      <html:p class="refflow-pref-version">v__buildVersion__</html:p>
+<vbox id="zotero-prefpane-__addonRef__" class="zrf-settings refflow-preferences">
+  <html:header class="zrf-header">
+    <html:div class="zrf-title-row">
+      <html:div class="zrf-title-left">
+        <html:img class="zrf-brand-icon" src="chrome://__addonRef__/content/icons/reference.svg" alt="" />
+        <html:h1 id="__addonRef__-settings-title">__addonName__</html:h1>
+        <html:span id="__addonRef__-version-badge" class="zrf-version-badge">v__buildVersion__</html:span>
+      </html:div>
+      <html:span id="__addonRef__-prefs-status" class="zrf-status-pill" role="status" aria-live="polite" data-l10n-id="prefs-status-ready"></html:span>
     </html:div>
+    <html:p class="zrf-subtitle" data-l10n-id="prefs-subtitle"></html:p>
   </html:header>
 
-  <!-- 模块 1：文献检索与数据源 (默认展开) -->
-  <html:details class="refflow-setting-group" aria-labelledby="refflow-retrieval-title" open="open">
-    <html:summary><html:span id="refflow-retrieval-title" data-l10n-id="caption-retrieval-source"></html:span></html:summary>
-    <html:div class="refflow-setting-group-body">
-      <html:div class="refflow-setting-subgroup">
-        <html:h3 data-l10n-id="caption-source"></html:h3>
-        <html:div class="refflow-setting-input-row">
-          <html:span data-l10n-id="prioritySource-start"></html:span>
-          <menulist native="true" id="__addonRef__-priority-source"
-            preference="extensions.zotero.__addonRef__.prioritySource">
-            <menupopup>
-              <menuitem value="Auto" data-l10n-id="source-auto"></menuitem>
-              <menuitem value="Web" data-l10n-id="source-web"></menuitem>
-              <menuitem value="PDF" data-l10n-id="source-pdf"></menuitem>
-              <menuitem value="API" data-l10n-id="source-api"></menuitem>
-            </menupopup>
-          </menulist>
-          <html:span data-l10n-id="prioritySource-end"></html:span>
+  <html:nav class="zrf-tabs" role="tablist">
+    <html:button type="button" id="zrf-tab-overview" class="zrf-tab-btn is-active" role="tab" aria-selected="true" aria-controls="zrf-panel-overview" tabindex="0" data-zrf-tab="overview" data-l10n-id="tab-overview"></html:button>
+    <html:button type="button" id="zrf-tab-retrieval" class="zrf-tab-btn" role="tab" aria-selected="false" aria-controls="zrf-panel-retrieval" tabindex="-1" data-zrf-tab="retrieval" data-l10n-id="tab-retrieval"></html:button>
+    <html:button type="button" id="zrf-tab-display" class="zrf-tab-btn" role="tab" aria-selected="false" aria-controls="zrf-panel-display" tabindex="-1" data-zrf-tab="display" data-l10n-id="tab-display"></html:button>
+    <html:button type="button" id="zrf-tab-import" class="zrf-tab-btn" role="tab" aria-selected="false" aria-controls="zrf-panel-import" tabindex="-1" data-zrf-tab="import" data-l10n-id="tab-import"></html:button>
+    <html:button type="button" id="zrf-tab-services" class="zrf-tab-btn" role="tab" aria-selected="false" aria-controls="zrf-panel-services" tabindex="-1" data-zrf-tab="services" data-l10n-id="tab-services"></html:button>
+    <html:button type="button" id="zrf-tab-maintenance" class="zrf-tab-btn" role="tab" aria-selected="false" aria-controls="zrf-panel-maintenance" tabindex="-1" data-zrf-tab="maintenance" data-l10n-id="tab-maintenance"></html:button>
+  </html:nav>
+
+  <html:div class="zrf-panels">
+    <!-- Tab 1: Overview -->
+    <html:section id="zrf-panel-overview" class="zrf-panel" role="tabpanel" aria-labelledby="zrf-tab-overview" data-zrf-panel="overview">
+      <html:div class="zrf-banner">
+        <html:div class="zrf-banner-title" data-l10n-id="banner-overview-title"></html:div>
+        <html:div class="zrf-banner-desc" data-l10n-id="banner-overview-desc"></html:div>
+        <html:div class="zrf-steps">
+          <html:button type="button" class="zrf-step" data-zrf-jump="retrieval" data-l10n-id="step-retrieval"></html:button>
+          <html:button type="button" class="zrf-step" data-zrf-jump="display" data-l10n-id="step-display"></html:button>
+          <html:button type="button" class="zrf-step" data-zrf-jump="import" data-l10n-id="step-import"></html:button>
+          <html:button type="button" class="zrf-step" data-zrf-jump="services" data-l10n-id="step-services"></html:button>
+          <html:button type="button" class="zrf-step" data-zrf-jump="maintenance" data-l10n-id="step-maintenance"></html:button>
         </html:div>
       </html:div>
 
-      <html:div class="refflow-setting-subgroup">
-        <checkbox native="true" id="__addonRef__-auto-refresh" data-l10n-id="autoRefresh"
-          preference="extensions.zotero.__addonRef__.autoRefresh" />
-        <html:div class="refflow-setting-input-row refflow-indented-pref">
-          <html:input type="text" id="__addonRef__-not-auto-refresh-item-types"
-            class="refflow-compact-text-input"
-            preference="extensions.zotero.__addonRef__.notAutoRefreshItemTypes">
-          </html:input>
+      <html:div class="zrf-card">
+        <html:h2 class="zrf-card-title" data-l10n-id="sec-core-switches"></html:h2>
+        <html:div class="zrf-stack">
+          <checkbox native="true" id="__addonRef__-enable" data-l10n-id="pref-enable" preference="extensions.zotero.__addonRef__.enable" />
+          <checkbox native="true" id="__addonRef__-overview-auto-refresh" data-l10n-id="autoRefresh" preference="extensions.zotero.__addonRef__.autoRefresh" />
+          <checkbox native="true" id="__addonRef__-overview-cache-enabled" data-l10n-id="cache-enabled" preference="extensions.zotero.__addonRef__.cacheEnabled" />
+          <checkbox native="true" id="__addonRef__-overview-is-show-tip" data-l10n-id="overview-tip-enable" preference="extensions.zotero.__addonRef__.isShowTip" />
+          <checkbox native="true" id="__addonRef__-overview-graph-enable" data-l10n-id="graphView-enable" preference="extensions.zotero.__addonRef__.graphView.enable" />
         </html:div>
       </html:div>
 
-      <html:div class="refflow-setting-subgroup">
-        <html:h3 data-l10n-id="caption-save"></html:h3>
-        <checkbox native="true" id="__addonRef__-cacheEnabled" data-l10n-id="cache-enabled"
-          preference="extensions.zotero.__addonRef__.cacheEnabled" />
-        <html:div class="refflow-child-checkboxes refflow-indented-pref">
-          <checkbox native="true" id="__addonRef__-save-pdf-references" data-l10n-id="savePDFReferences"
-            preference="extensions.zotero.__addonRef__.savePDFReferences" />
-          <checkbox native="true" id="__addonRef__-save-api-references" data-l10n-id="saveAPIReferences"
-            preference="extensions.zotero.__addonRef__.saveAPIReferences" />
-        </html:div>
-
-        <!-- 嵌套卡片 1：缓存有效期策略 -->
-        <html:div class="refflow-subcard refflow-indented-pref">
-          <html:div class="refflow-subcard-header">
-            <html:span class="refflow-subcard-title" data-l10n-id="cache-policy-heading"></html:span>
+      <html:div class="zrf-card">
+        <html:h2 class="zrf-card-title" data-l10n-id="sec-runtime-summary"></html:h2>
+        <html:div class="zrf-summary-grid">
+          <html:div class="zrf-summary-item">
+            <html:span class="zrf-summary-label" data-l10n-id="summary-cache-label"></html:span>
+            <html:span id="__addonRef__-summary-cache" class="zrf-summary-value" data-l10n-id="cache-usage-loading"></html:span>
           </html:div>
-          <html:p class="refflow-subcard-desc" data-l10n-id="cache-duration-help"></html:p>
-          <html:div class="refflow-grid-cards">
-            <html:div class="refflow-field-card">
-              <html:label for="__addonRef__-referenceDays" data-l10n-id="cache-referenceDays"></html:label>
-              <html:input id="__addonRef__-referenceDays" data-cache-duration="referenceDays" type="number" min="0" max="3650" step="1" />
-            </html:div>
-            <html:div class="refflow-field-card">
-              <html:label for="__addonRef__-neighborhoodDays" data-l10n-id="cache-neighborhoodDays"></html:label>
-              <html:input id="__addonRef__-neighborhoodDays" data-cache-duration="neighborhoodDays" type="number" min="0" max="3650" step="1" />
-            </html:div>
-            <html:div class="refflow-field-card">
-              <html:label for="__addonRef__-pdfDays" data-l10n-id="cache-pdfDays"></html:label>
-              <html:input id="__addonRef__-pdfDays" data-cache-duration="pdfDays" type="number" min="0" max="3650" step="1" />
-            </html:div>
-            <html:div class="refflow-field-card">
-              <html:label for="__addonRef__-partialMinutes" data-l10n-id="cache-partialMinutes"></html:label>
-              <html:input id="__addonRef__-partialMinutes" data-cache-duration="partialMinutes" type="number" min="1" max="10080" step="1" />
-            </html:div>
+          <html:div class="zrf-summary-item">
+            <html:span class="zrf-summary-label" data-l10n-id="summary-keys-label"></html:span>
+            <html:span id="__addonRef__-summary-keys" class="zrf-summary-value" data-l10n-id="summary-keys-value" data-l10n-args='{"count": 0}'></html:span>
           </html:div>
         </html:div>
+      </html:div>
+    </html:section>
 
-        <!-- 嵌套卡片 2：配额上限与存储监控 -->
-        <html:div class="refflow-subcard refflow-indented-pref">
-          <html:div class="refflow-subcard-header">
-            <html:span class="refflow-subcard-title" data-l10n-id="cache-capacity-heading"></html:span>
-          </html:div>
-          <html:p class="refflow-subcard-desc" data-l10n-id="cache-capacity-help"></html:p>
-          <html:div class="refflow-grid-cards">
-            <html:div class="refflow-field-card">
-              <html:label for="__addonRef__-cacheMaxMiB" data-l10n-id="cache-max-mib"></html:label>
-              <html:input id="__addonRef__-cacheMaxMiB" data-cache-capacity="cacheMaxMiB" type="number" min="1" max="64" step="1" />
+    <!-- Tab 2: Retrieval & Parsing -->
+    <html:section id="zrf-panel-retrieval" class="zrf-panel" role="tabpanel" aria-labelledby="zrf-tab-retrieval" data-zrf-panel="retrieval" hidden="hidden">
+      <html:div class="zrf-card">
+        <html:h2 class="zrf-card-title" data-l10n-id="caption-retrieval-source"></html:h2>
+        <html:div class="zrf-item-group">
+          <html:div class="zrf-inline-field">
+            <html:label for="__addonRef__-priority-source" data-l10n-id="caption-source"></html:label>
+            <html:div class="zrf-inline-group">
+              <html:span data-l10n-id="prioritySource-start"></html:span>
+              <menulist native="true" id="__addonRef__-priority-source" preference="extensions.zotero.__addonRef__.prioritySource">
+                <menupopup>
+                  <menuitem value="Auto" data-l10n-id="source-auto"></menuitem>
+                  <menuitem value="Web" data-l10n-id="source-web"></menuitem>
+                  <menuitem value="PDF" data-l10n-id="source-pdf"></menuitem>
+                  <menuitem value="API" data-l10n-id="source-api"></menuitem>
+                </menupopup>
+              </menulist>
+              <html:span data-l10n-id="prioritySource-end"></html:span>
             </html:div>
-            <html:div class="refflow-field-card">
-              <html:label for="__addonRef__-cacheMaxItems" data-l10n-id="cache-max-items"></html:label>
-              <html:input id="__addonRef__-cacheMaxItems" data-cache-capacity="cacheMaxItems" type="number" min="10" max="10000" step="1" />
-            </html:div>
-          </html:div>
-
-          <!-- 状态监控仪表盘 -->
-          <html:div class="refflow-status-dashboard">
-            <html:div class="refflow-status-header">
-              <html:span class="refflow-status-indicator"></html:span>
-              <html:span class="refflow-status-title" data-l10n-id="cache-status-heading"></html:span>
-            </html:div>
-            <html:p id="__addonRef__-cache-usage" class="refflow-status-metrics" role="status" aria-live="polite" data-l10n-id="cache-usage-loading"></html:p>
-            <html:p class="refflow-status-hint" data-l10n-id="cache-cleanup-help"></html:p>
-            <html:div class="refflow-status-actions">
-              <html:button type="button" id="__addonRef__-cache-clean" class="refflow-btn-secondary" data-l10n-id="cache-clean-expired"></html:button>
-            </html:div>
-          </html:div>
-
-          <!-- 缓存文件夹路径 -->
-          <html:div class="refflow-cache-location-row">
-            <html:label for="__addonRef__-cache-path" data-l10n-id="cache-file-path"></html:label>
-            <html:input type="text" id="__addonRef__-cache-path" readonly="readonly" />
-            <html:button type="button" id="__addonRef__-cache-folder" class="refflow-btn-secondary" data-l10n-id="cache-open-folder" disabled="disabled"></html:button>
           </html:div>
         </html:div>
 
-        <checkbox native="true" id="__addonRef__-show-source-details" data-l10n-id="showSourceDetails"
-          preference="extensions.zotero.__addonRef__.showSourceDetails" />
-      </html:div>
-    </html:div>
-  </html:details>
+        <html:div class="zrf-item-group">
+          <checkbox native="true" id="__addonRef__-auto-refresh" data-l10n-id="autoRefresh" preference="extensions.zotero.__addonRef__.autoRefresh" />
+          <html:div id="zrf-sub-auto-refresh" class="zrf-sub-stack">
+            <html:input type="text" id="__addonRef__-not-auto-refresh-item-types" class="zrf-text-input zrf-mono-input" preference="extensions.zotero.__addonRef__.notAutoRefreshItemTypes" />
+          </html:div>
+        </html:div>
 
-  <!-- 模块 2：文献列表与卡片显示 -->
-  <html:details class="refflow-setting-group" aria-labelledby="refflow-display-title">
-    <html:summary><html:span id="refflow-display-title" data-l10n-id="caption-display"></html:span></html:summary>
-    <html:div class="refflow-setting-group-body">
-      <html:div class="refflow-setting-subgroup">
-        <html:h3 data-l10n-id="caption-match"></html:h3>
-        <hbox class="refflow-setting-input-row refflow-range-row">
-          <html:label for="__addonRef__-not-in-library-opacity" data-l10n-id="notInLibraryOpacity"></html:label>
-          <html:input type="range" min="0" max="1" step="0.01" id="__addonRef__-not-in-library-opacity"
-            preference="extensions.zotero.__addonRef__.notInLibarayOpacity">
-          </html:input>
-          <html:output id="__addonRef__-not-in-library-opacity-val" class="refflow-range-badge" data-l10n-id="range-percent" data-l10n-args='{"percent": 100}'></html:output>
-        </hbox>
-      </html:div>
-
-      <html:div class="refflow-setting-subgroup">
-        <html:h3 data-l10n-id="caption-graph"></html:h3>
-        <checkbox native="true" id="__addonRef__-graph-view-enable" data-l10n-id="graphView-enable"
-          preference="extensions.zotero.__addonRef__.graphView.enable" />
-        <html:div class="refflow-setting-input-row refflow-indented-pref">
-          <html:label for="__addonRef__-graph-view-height" data-l10n-id="graphView-height"></html:label>
-          <html:input type="number" min="200" max="1600" step="20" id="__addonRef__-graph-view-height"
-            class="refflow-number-input"
-            preference="extensions.zotero.__addonRef__.graphView.height">
-          </html:input>
-          <html:span class="refflow-unit-badge" data-l10n-id="unit-px"></html:span>
+        <html:div class="zrf-item-group">
+          <checkbox native="true" id="__addonRef__-show-source-details" data-l10n-id="showSourceDetails" preference="extensions.zotero.__addonRef__.showSourceDetails" />
         </html:div>
       </html:div>
-    </html:div>
-  </html:details>
 
-  <!-- 模块 3：文献信息浮窗预览 -->
-  <html:details class="refflow-setting-group" aria-labelledby="refflow-tip-title">
-    <html:summary><html:span id="refflow-tip-title" data-l10n-id="caption-tip"></html:span></html:summary>
-    <html:div class="refflow-setting-group-body">
-      <html:div class="refflow-setting-input-row refflow-tip-delay-row">
-        <checkbox native="true" id="__addonRef__-is-show-tip" data-l10n-id="isShowTip-start"
-          preference="extensions.zotero.__addonRef__.isShowTip" />
-        <html:input type="number" min="0" max="10000" step="50" id="__addonRef__-show-tip-after-millisecond"
-          class="refflow-number-input"
-          preference="extensions.zotero.__addonRef__.showTipAfterMillisecond">
-        </html:input>
-        <html:span data-l10n-id="isShowTip-end"></html:span>
+      <html:div class="zrf-card">
+        <html:h2 class="zrf-card-title" data-l10n-id="sec-default-view"></html:h2>
+        <html:div class="zrf-item-group">
+          <html:div class="zrf-inline-field">
+            <html:label for="__addonRef__-default-type" data-l10n-id="pref-default-type"></html:label>
+            <menulist native="true" id="__addonRef__-default-type" preference="extensions.zotero.__addonRef__.type">
+              <menupopup>
+                <menuitem value="References" data-l10n-id="type-references"></menuitem>
+                <menuitem value="Citations" data-l10n-id="type-citations"></menuitem>
+                <menuitem value="Related" data-l10n-id="type-related"></menuitem>
+              </menupopup>
+            </menulist>
+          </html:div>
+          <html:div class="zrf-inline-field">
+            <html:label for="__addonRef__-default-sort" data-l10n-id="pref-default-sort"></html:label>
+            <menulist native="true" id="__addonRef__-default-sort" preference="extensions.zotero.__addonRef__.sortBy">
+              <menupopup>
+                <menuitem value="Original" data-l10n-id="sort-original"></menuitem>
+                <menuitem value="Recency" data-l10n-id="sort-recency"></menuitem>
+                <menuitem value="Cited Count" data-l10n-id="sort-cited"></menuitem>
+              </menupopup>
+            </menulist>
+          </html:div>
+        </html:div>
+      </html:div>
+    </html:section>
+
+    <!-- Tab 3: Sidebar, Cards, Tip & Graph -->
+    <html:section id="zrf-panel-display" class="zrf-panel" role="tabpanel" aria-labelledby="zrf-tab-display" data-zrf-panel="display" hidden="hidden">
+      <html:div class="zrf-card">
+        <html:h2 class="zrf-card-title" data-l10n-id="caption-display"></html:h2>
+        <html:div class="zrf-item-group">
+          <html:div class="zrf-inline-field">
+            <html:label for="__addonRef__-not-in-library-opacity" data-l10n-id="notInLibraryOpacity"></html:label>
+            <html:div class="zrf-range-wrap">
+              <html:input type="range" min="0" max="1" step="0.01" id="__addonRef__-not-in-library-opacity" class="zrf-range-input" preference="extensions.zotero.__addonRef__.notInLibarayOpacity" />
+              <html:output id="__addonRef__-not-in-library-opacity-val" class="zrf-mono-pill" data-l10n-id="range-percent" data-l10n-args='{"percent": 100}'></html:output>
+            </html:div>
+          </html:div>
+        </html:div>
+        <html:div class="zrf-item-group">
+          <checkbox native="true" id="__addonRef__-show-filter-bar" data-l10n-id="pref-show-filter-bar" preference="extensions.zotero.__addonRef__.showFilterBar" />
+          <html:p class="zrf-opt-desc" data-l10n-id="desc-show-filter-bar"></html:p>
+          <html:div class="zrf-check-grid-2">
+            <checkbox native="true" id="__addonRef__-show-card-oa" data-l10n-id="pref-show-card-oa" preference="extensions.zotero.__addonRef__.showCardOABadge" />
+            <checkbox native="true" id="__addonRef__-show-card-copy" data-l10n-id="pref-show-card-copy" preference="extensions.zotero.__addonRef__.showCardQuickCopy" />
+          </html:div>
+        </html:div>
       </html:div>
 
-      <checkbox native="true" id="__addonRef__-ctrl-click-translate" data-l10n-id="ctrlClickTranslate"
-        preference="extensions.zotero.__addonRef__.ctrlClickTranslate" />
-
-      <html:div class="refflow-subcard refflow-indented-pref">
-        <html:div class="refflow-grid-cards">
-          <html:div class="refflow-field-card">
-            <html:label for="__addonRef__-tip-background-color" data-l10n-id="tipBackgroundColor"></html:label>
-            <html:div class="refflow-color-picker-row">
-              <html:input type="color" id="__addonRef__-tip-background-color-picker" class="refflow-color-picker" />
-              <html:input type="text" id="__addonRef__-tip-background-color" class="refflow-color-text"
-                preference="extensions.zotero.__addonRef__.tipBackgroundColor" />
-            </html:div>
+      <html:div class="zrf-card">
+        <html:h2 class="zrf-card-title" data-l10n-id="caption-tip"></html:h2>
+        <html:div id="zrf-off-tip" class="zrf-disabled-banner" hidden="hidden">
+          <html:span data-l10n-id="tip-off-notice"></html:span>
+          <html:button type="button" class="zrf-btn-secondary" data-zrf-enable-pref="isShowTip" data-l10n-id="btn-enable-feature"></html:button>
+        </html:div>
+        <html:div class="zrf-item-group">
+          <html:div class="zrf-inline-group">
+            <checkbox native="true" id="__addonRef__-is-show-tip" data-l10n-id="isShowTip-start" preference="extensions.zotero.__addonRef__.isShowTip" />
+            <html:input type="number" min="0" max="10000" step="50" id="__addonRef__-show-tip-after-millisecond" class="zrf-num-input" preference="extensions.zotero.__addonRef__.showTipAfterMillisecond" />
+            <html:span data-l10n-id="isShowTip-end"></html:span>
           </html:div>
-          <html:div class="refflow-field-card">
-            <html:label for="__addonRef__-tip-title-color" data-l10n-id="tipTitleColor"></html:label>
-            <html:div class="refflow-color-picker-row">
-              <html:input type="color" id="__addonRef__-tip-title-color-picker" class="refflow-color-picker" />
-              <html:input type="text" id="__addonRef__-tip-title-color" class="refflow-color-text"
-                preference="extensions.zotero.__addonRef__.tipTitleColor" />
-            </html:div>
-          </html:div>
-          <html:div class="refflow-field-card">
-            <html:label for="__addonRef__-shade-millisecond" data-l10n-id="shadeMillisecond-start"></html:label>
-            <html:div class="refflow-input-unit-row">
-              <html:input type="number" min="0" max="5000" step="50" id="__addonRef__-shade-millisecond"
-                preference="extensions.zotero.__addonRef__.shadeMillisecond" />
-              <html:span class="refflow-unit-badge" data-l10n-id="shadeMillisecond-end"></html:span>
-            </html:div>
-          </html:div>
-          <html:div class="refflow-field-card">
-            <html:label for="__addonRef__-remove-tip-after-millisecond" data-l10n-id="removeTipAfterMillisecond-start"></html:label>
-            <html:div class="refflow-input-unit-row">
-              <html:input type="number" min="0" max="60000" step="500" id="__addonRef__-remove-tip-after-millisecond"
-                preference="extensions.zotero.__addonRef__.removeTipAfterMillisecond" />
-              <html:span class="refflow-unit-badge" data-l10n-id="removeTipAfterMillisecond-end"></html:span>
+          <html:div id="zrf-sub-tip" class="zrf-sub-stack">
+            <checkbox native="true" id="__addonRef__-ctrl-click-translate" data-l10n-id="ctrlClickTranslate" preference="extensions.zotero.__addonRef__.ctrlClickTranslate" />
+            <html:div class="zrf-field-grid-2">
+              <html:div class="zrf-field-card">
+                <html:label for="__addonRef__-tip-background-color" data-l10n-id="tipBackgroundColor"></html:label>
+                <html:div class="zrf-color-row">
+                  <html:input type="color" id="__addonRef__-tip-background-color-picker" class="zrf-color-input" />
+                  <html:input type="text" id="__addonRef__-tip-background-color" class="zrf-text-input zrf-mono-input" preference="extensions.zotero.__addonRef__.tipBackgroundColor" />
+                </html:div>
+              </html:div>
+              <html:div class="zrf-field-card">
+                <html:label for="__addonRef__-tip-title-color" data-l10n-id="tipTitleColor"></html:label>
+                <html:div class="zrf-color-row">
+                  <html:input type="color" id="__addonRef__-tip-title-color-picker" class="zrf-color-input" />
+                  <html:input type="text" id="__addonRef__-tip-title-color" class="zrf-text-input zrf-mono-input" preference="extensions.zotero.__addonRef__.tipTitleColor" />
+                </html:div>
+              </html:div>
+              <html:div class="zrf-field-card">
+                <html:label for="__addonRef__-shade-millisecond" data-l10n-id="shadeMillisecond-start"></html:label>
+                <html:div class="zrf-input-unit-row">
+                  <html:input type="number" min="0" max="5000" step="50" id="__addonRef__-shade-millisecond" class="zrf-num-input" preference="extensions.zotero.__addonRef__.shadeMillisecond" />
+                  <html:span class="zrf-unit-badge" data-l10n-id="shadeMillisecond-end"></html:span>
+                </html:div>
+              </html:div>
+              <html:div class="zrf-field-card">
+                <html:label for="__addonRef__-remove-tip-after-millisecond" data-l10n-id="removeTipAfterMillisecond-start"></html:label>
+                <html:div class="zrf-input-unit-row">
+                  <html:input type="number" min="0" max="60000" step="500" id="__addonRef__-remove-tip-after-millisecond" class="zrf-num-input" preference="extensions.zotero.__addonRef__.removeTipAfterMillisecond" />
+                  <html:span class="zrf-unit-badge" data-l10n-id="removeTipAfterMillisecond-end"></html:span>
+                </html:div>
+              </html:div>
             </html:div>
           </html:div>
         </html:div>
       </html:div>
-    </html:div>
-  </html:details>
 
-  <!-- 模块 4：批量导入与快捷操作 -->
-  <html:details class="refflow-setting-group" aria-labelledby="refflow-actions-title">
-    <html:summary><html:span id="refflow-actions-title" data-l10n-id="caption-batch-import"></html:span></html:summary>
-    <html:div class="refflow-setting-group-body">
-      <html:div class="refflow-setting-subgroup">
-        <checkbox native="true" id="__addonRef__-download-oa" data-l10n-id="downloadOA"
-          preference="extensions.zotero.__addonRef__.downloadOA" />
-        <html:p class="refflow-pref-description" data-l10n-id="downloadOA-description"></html:p>
+      <html:div class="zrf-card">
+        <html:h2 class="zrf-card-title" data-l10n-id="caption-graph"></html:h2>
+        <html:div class="zrf-item-group">
+          <checkbox native="true" id="__addonRef__-graph-view-enable" data-l10n-id="graphView-enable" preference="extensions.zotero.__addonRef__.graphView.enable" />
+          <html:div id="zrf-sub-graph" class="zrf-sub-row">
+            <html:label for="__addonRef__-graph-view-height" data-l10n-id="graphView-height"></html:label>
+            <html:div class="zrf-input-unit-row">
+              <html:input type="number" min="200" max="1600" step="20" id="__addonRef__-graph-view-height" class="zrf-num-input" preference="extensions.zotero.__addonRef__.graphView.height" />
+              <html:span class="zrf-unit-badge" data-l10n-id="unit-px"></html:span>
+            </html:div>
+          </html:div>
+        </html:div>
+      </html:div>
+    </html:section>
+
+    <!-- Tab 4: Batch Import & Quick Actions -->
+    <html:section id="zrf-panel-import" class="zrf-panel" role="tabpanel" aria-labelledby="zrf-tab-import" data-zrf-panel="import" hidden="hidden">
+      <html:div class="zrf-card">
+        <html:h2 class="zrf-card-title" data-l10n-id="sec-import-policy"></html:h2>
+        <html:div class="zrf-item-group">
+          <checkbox native="true" id="__addonRef__-download-oa" data-l10n-id="downloadOA" preference="extensions.zotero.__addonRef__.downloadOA" />
+          <html:p class="zrf-opt-desc" data-l10n-id="downloadOA-description"></html:p>
+          <checkbox native="true" id="__addonRef__-download-oa-single" data-l10n-id="pref-download-oa-single" preference="extensions.zotero.__addonRef__.import.downloadOAOnSingle" />
+        </html:div>
+        <html:div class="zrf-item-group">
+          <html:div class="zrf-check-grid-2">
+            <checkbox native="true" id="__addonRef__-import-subcollection" data-l10n-id="pref-import-subcollection" preference="extensions.zotero.__addonRef__.import.createSubCollection" />
+            <checkbox native="true" id="__addonRef__-import-manifest" data-l10n-id="pref-import-manifest" preference="extensions.zotero.__addonRef__.import.createManifestNote" />
+            <checkbox native="true" id="__addonRef__-import-resolve-doi" data-l10n-id="pref-import-resolve-doi" preference="extensions.zotero.__addonRef__.import.resolveMissingDOI" />
+          </html:div>
+        </html:div>
+        <html:div class="zrf-item-group">
+          <html:div class="zrf-inline-field">
+            <html:label for="__addonRef__-import-auto-tag" data-l10n-id="pref-import-auto-tag"></html:label>
+            <html:input type="text" id="__addonRef__-import-auto-tag" class="zrf-text-input" preference="extensions.zotero.__addonRef__.import.autoTag" />
+          </html:div>
+          <html:p class="zrf-field-hint" data-l10n-id="desc-import-auto-tag"></html:p>
+        </html:div>
       </html:div>
 
-      <html:div class="refflow-setting-subgroup">
-        <html:h3 data-l10n-id="caption-actions"></html:h3>
-        <html:p class="refflow-subgroup-desc" data-l10n-id="actions-description"></html:p>
-        <html:div class="refflow-quick-action-grid">
+      <html:div class="zrf-card">
+        <html:h2 class="zrf-card-title" data-l10n-id="caption-actions"></html:h2>
+        <html:p class="zrf-field-hint" data-l10n-id="actions-description"></html:p>
+        <html:div class="zrf-check-grid-2">
           <checkbox native="true" id="__addonRef__-quick-copy-text" data-refflow-quick-action="copy-text" data-l10n-id="quick-copy-text" preference="extensions.zotero.__addonRef__.quickAction.copy-text" />
           <checkbox native="true" id="__addonRef__-quick-copy-doi" data-refflow-quick-action="copy-doi" data-l10n-id="quick-copy-doi" preference="extensions.zotero.__addonRef__.quickAction.copy-doi" />
           <checkbox native="true" id="__addonRef__-quick-copy-url" data-refflow-quick-action="copy-url" data-l10n-id="quick-copy-url" preference="extensions.zotero.__addonRef__.quickAction.copy-url" />
@@ -232,87 +249,213 @@
           <checkbox native="true" id="__addonRef__-quick-rollback" data-refflow-quick-action="rollback" data-l10n-id="quick-rollback" preference="extensions.zotero.__addonRef__.quickAction.rollback" />
         </html:div>
       </html:div>
-    </html:div>
-  </html:details>
+    </html:section>
 
-  <!-- 模块 5：在线学术服务与 API 凭证 -->
-  <html:details class="refflow-setting-group" aria-labelledby="refflow-online-title">
-    <html:summary><html:span id="refflow-online-title" data-l10n-id="caption-online"></html:span></html:summary>
-    <html:div class="refflow-setting-group-body">
-      <html:div class="refflow-service-card">
-        <html:div class="refflow-service-header">
-          <html:span class="refflow-service-badge" data-l10n-id="service-badge-api"></html:span>
-          <html:label data-l10n-id="openAlexKey-label" for="__addonRef__-openalex-key" class="refflow-service-name"></html:label>
+    <!-- Tab 5: Online Academic Services & API Credentials -->
+    <html:section id="zrf-panel-services" class="zrf-panel" role="tabpanel" aria-labelledby="zrf-tab-services" data-zrf-panel="services" hidden="hidden">
+      <html:div class="zrf-card">
+        <html:h2 class="zrf-card-title" data-l10n-id="caption-online"></html:h2>
+
+        <html:div class="zrf-service-card">
+          <html:div class="zrf-service-header">
+            <html:div class="zrf-service-title-wrap">
+              <html:span class="zrf-service-badge" data-l10n-id="service-badge-api"></html:span>
+              <html:label data-l10n-id="openAlexKey-label" for="__addonRef__-openalex-key" class="zrf-service-name"></html:label>
+              <html:span id="__addonRef__-status-openalex" class="zrf-key-pill" data-l10n-id="key-status-anonymous"></html:span>
+            </html:div>
+            <html:button type="button" class="zrf-btn-secondary" data-service-probe="openalex" data-l10n-id="service-probe-btn"></html:button>
+          </html:div>
+          <html:div class="zrf-secret-row">
+            <html:input type="password" id="__addonRef__-openalex-key" class="zrf-text-input" preference="extensions.zotero.__addonRef__.openAlexKey" autocomplete="off" />
+            <html:button type="button" class="zrf-btn-secondary" data-secret-toggle="__addonRef__-openalex-key" aria-controls="__addonRef__-openalex-key" aria-pressed="false" data-l10n-id="key-toggle-show"></html:button>
+          </html:div>
+          <html:div class="zrf-service-footer">
+            <html:p class="zrf-field-hint" data-l10n-id="openAlexKey-description"></html:p>
+            <html:a href="https://openalex.org/settings/api" data-l10n-id="openAlexKey-get" target="_blank"></html:a>
+          </html:div>
         </html:div>
-        <html:div class="refflow-secret-row">
-          <html:input type="password" id="__addonRef__-openalex-key" class="refflow-service-input" preference="extensions.zotero.__addonRef__.openAlexKey" autocomplete="off" />
-          <html:button type="button" class="refflow-btn-secondary refflow-secret-toggle" data-secret-toggle="__addonRef__-openalex-key" aria-controls="__addonRef__-openalex-key" aria-pressed="false" data-l10n-id="key-toggle-show"></html:button>
+
+        <html:div class="zrf-service-card">
+          <html:div class="zrf-service-header">
+            <html:div class="zrf-service-title-wrap">
+              <html:span class="zrf-service-badge" data-l10n-id="service-badge-api"></html:span>
+              <html:label data-l10n-id="semanticScholarKey-label" for="__addonRef__-semanticscholar-key" class="zrf-service-name"></html:label>
+              <html:span id="__addonRef__-status-semanticscholar" class="zrf-key-pill" data-l10n-id="key-status-anonymous"></html:span>
+            </html:div>
+            <html:button type="button" class="zrf-btn-secondary" data-service-probe="semanticscholar" data-l10n-id="service-probe-btn"></html:button>
+          </html:div>
+          <html:div class="zrf-secret-row">
+            <html:input type="password" id="__addonRef__-semanticscholar-key" class="zrf-text-input" preference="extensions.zotero.__addonRef__.semanticScholarKey" autocomplete="off" />
+            <html:button type="button" class="zrf-btn-secondary" data-secret-toggle="__addonRef__-semanticscholar-key" aria-controls="__addonRef__-semanticscholar-key" aria-pressed="false" data-l10n-id="key-toggle-show"></html:button>
+          </html:div>
+          <html:div class="zrf-service-footer">
+            <html:p class="zrf-field-hint" data-l10n-id="semanticScholarKey-description"></html:p>
+            <html:a href="https://www.semanticscholar.org/product/api#api-key-form" data-l10n-id="semanticScholarKey-get" target="_blank"></html:a>
+          </html:div>
         </html:div>
-        <html:div class="refflow-service-footer">
-          <html:p class="refflow-pref-description" data-l10n-id="openAlexKey-description"></html:p>
-          <html:a href="https://openalex.org/settings/api" data-l10n-id="openAlexKey-get" target="_blank"></html:a>
+
+        <html:div class="zrf-service-card">
+          <html:div class="zrf-service-header">
+            <html:div class="zrf-service-title-wrap">
+              <html:span class="zrf-service-badge" data-l10n-id="service-badge-api"></html:span>
+              <html:label data-l10n-id="connectedPapersKey-label" for="__addonRef__-connectedpapers-key" class="zrf-service-name"></html:label>
+              <html:span id="__addonRef__-status-connectedpapers" class="zrf-key-pill" data-l10n-id="key-status-anonymous"></html:span>
+            </html:div>
+          </html:div>
+          <html:div class="zrf-secret-row">
+            <html:input type="password" id="__addonRef__-connectedpapers-key" class="zrf-text-input" preference="extensions.zotero.__addonRef__.connectedPapersKey" autocomplete="off" />
+            <html:button type="button" class="zrf-btn-secondary" data-secret-toggle="__addonRef__-connectedpapers-key" aria-controls="__addonRef__-connectedpapers-key" aria-pressed="false" data-l10n-id="key-toggle-show"></html:button>
+          </html:div>
+          <html:div class="zrf-service-footer">
+            <html:p class="zrf-field-hint" data-l10n-id="connectedPapersKey-description"></html:p>
+            <html:a href="https://www.connectedpapers.com" data-l10n-id="connectedPapersKey-get" target="_blank"></html:a>
+          </html:div>
+        </html:div>
+
+        <html:div class="zrf-service-card">
+          <html:div class="zrf-service-header">
+            <html:div class="zrf-service-title-wrap">
+              <html:span class="zrf-service-badge" data-l10n-id="service-badge-oa"></html:span>
+              <html:label data-l10n-id="unpaywallEmail-label" for="__addonRef__-unpaywall-email" class="zrf-service-name"></html:label>
+            </html:div>
+            <html:button type="button" class="zrf-btn-secondary" data-service-probe="unpaywall" data-l10n-id="service-probe-btn"></html:button>
+          </html:div>
+          <html:input type="email" id="__addonRef__-unpaywall-email" class="zrf-text-input" preference="extensions.zotero.__addonRef__.unpaywallEmail" autocomplete="off" />
+          <html:p class="zrf-field-hint" data-l10n-id="unpaywallEmail-description"></html:p>
+        </html:div>
+
+        <html:details class="zrf-adv-details">
+          <html:summary class="zrf-adv-summary" data-l10n-id="sec-cnki-credentials"></html:summary>
+          <html:div class="zrf-field-grid-2">
+            <html:div class="zrf-field-card">
+              <html:label for="__addonRef__-cnki-username" data-l10n-id="cnki-username-label"></html:label>
+              <html:input type="text" id="__addonRef__-cnki-username" class="zrf-text-input" preference="extensions.zotero.__addonRef__.CNKI.username" autocomplete="off" />
+            </html:div>
+            <html:div class="zrf-field-card">
+              <html:label for="__addonRef__-cnki-password" data-l10n-id="cnki-password-label"></html:label>
+              <html:div class="zrf-secret-row">
+                <html:input type="password" id="__addonRef__-cnki-password" class="zrf-text-input" preference="extensions.zotero.__addonRef__.CNKI.password" autocomplete="off" />
+                <html:button type="button" class="zrf-btn-secondary" data-secret-toggle="__addonRef__-cnki-password" aria-controls="__addonRef__-cnki-password" aria-pressed="false" data-l10n-id="key-toggle-show"></html:button>
+              </html:div>
+            </html:div>
+          </html:div>
+        </html:details>
+      </html:div>
+    </html:section>
+
+    <!-- Tab 6: Storage, Maintenance & About -->
+    <html:section id="zrf-panel-maintenance" class="zrf-panel" role="tabpanel" aria-labelledby="zrf-tab-maintenance" data-zrf-panel="maintenance" hidden="hidden">
+      <html:div class="zrf-card">
+        <html:h2 class="zrf-card-title" data-l10n-id="caption-save"></html:h2>
+        <html:div id="zrf-off-cache" class="zrf-disabled-banner" hidden="hidden">
+          <html:span data-l10n-id="cache-off-notice"></html:span>
+          <html:button type="button" class="zrf-btn-secondary" data-zrf-enable-pref="cacheEnabled" data-l10n-id="btn-enable-feature"></html:button>
+        </html:div>
+        <html:div class="zrf-item-group">
+          <checkbox native="true" id="__addonRef__-cacheEnabled" data-l10n-id="cache-enabled" preference="extensions.zotero.__addonRef__.cacheEnabled" />
+          <html:div id="zrf-sub-cache" class="zrf-sub-stack">
+            <html:div class="zrf-check-grid-2">
+              <checkbox native="true" id="__addonRef__-save-pdf-references" data-l10n-id="savePDFReferences" preference="extensions.zotero.__addonRef__.savePDFReferences" />
+              <checkbox native="true" id="__addonRef__-save-api-references" data-l10n-id="saveAPIReferences" preference="extensions.zotero.__addonRef__.saveAPIReferences" />
+            </html:div>
+
+            <html:div class="zrf-subcard">
+              <html:div class="zrf-subcard-title" data-l10n-id="cache-policy-heading"></html:div>
+              <html:p class="zrf-field-hint" data-l10n-id="cache-duration-help"></html:p>
+              <html:div class="zrf-field-grid-2">
+                <html:div class="zrf-field-card">
+                  <html:label for="__addonRef__-referenceDays" data-l10n-id="cache-referenceDays"></html:label>
+                  <html:input id="__addonRef__-referenceDays" class="zrf-num-input" data-cache-duration="referenceDays" type="number" min="0" max="3650" step="1" />
+                </html:div>
+                <html:div class="zrf-field-card">
+                  <html:label for="__addonRef__-neighborhoodDays" data-l10n-id="cache-neighborhoodDays"></html:label>
+                  <html:input id="__addonRef__-neighborhoodDays" class="zrf-num-input" data-cache-duration="neighborhoodDays" type="number" min="0" max="3650" step="1" />
+                </html:div>
+                <html:div class="zrf-field-card">
+                  <html:label for="__addonRef__-pdfDays" data-l10n-id="cache-pdfDays"></html:label>
+                  <html:input id="__addonRef__-pdfDays" class="zrf-num-input" data-cache-duration="pdfDays" type="number" min="0" max="3650" step="1" />
+                </html:div>
+                <html:div class="zrf-field-card">
+                  <html:label for="__addonRef__-partialMinutes" data-l10n-id="cache-partialMinutes"></html:label>
+                  <html:input id="__addonRef__-partialMinutes" class="zrf-num-input" data-cache-duration="partialMinutes" type="number" min="1" max="10080" step="1" />
+                </html:div>
+              </html:div>
+            </html:div>
+
+            <html:div class="zrf-subcard">
+              <html:div class="zrf-subcard-title" data-l10n-id="cache-capacity-heading"></html:div>
+              <html:p class="zrf-field-hint" data-l10n-id="cache-capacity-help"></html:p>
+              <html:div class="zrf-field-grid-2">
+                <html:div class="zrf-field-card">
+                  <html:label for="__addonRef__-cacheMaxMiB" data-l10n-id="cache-max-mib"></html:label>
+                  <html:input id="__addonRef__-cacheMaxMiB" class="zrf-num-input" data-cache-capacity="cacheMaxMiB" type="number" min="1" max="64" step="1" />
+                </html:div>
+                <html:div class="zrf-field-card">
+                  <html:label for="__addonRef__-cacheMaxItems" data-l10n-id="cache-max-items"></html:label>
+                  <html:input id="__addonRef__-cacheMaxItems" class="zrf-num-input" data-cache-capacity="cacheMaxItems" type="number" min="10" max="10000" step="1" />
+                </html:div>
+              </html:div>
+            </html:div>
+          </html:div>
+        </html:div>
+
+        <html:div class="zrf-path-block">
+          <html:label for="__addonRef__-cache-path" data-l10n-id="cache-file-path"></html:label>
+          <html:div class="zrf-path-row">
+            <html:input type="text" id="__addonRef__-cache-path" class="zrf-text-input zrf-mono-input" readonly="readonly" />
+            <html:button type="button" id="__addonRef__-cache-folder" class="zrf-btn-secondary" data-l10n-id="cache-open-folder" disabled="disabled"></html:button>
+          </html:div>
         </html:div>
       </html:div>
 
-      <html:div class="refflow-service-card">
-        <html:div class="refflow-service-header">
-          <html:span class="refflow-service-badge" data-l10n-id="service-badge-api"></html:span>
-          <html:label data-l10n-id="semanticScholarKey-label" for="__addonRef__-semanticscholar-key" class="refflow-service-name"></html:label>
+      <html:div class="zrf-card">
+        <html:h2 class="zrf-card-title" data-l10n-id="sec-maintenance"></html:h2>
+        <html:div class="zrf-maint-list">
+          <html:div class="zrf-maint-row">
+            <html:div class="zrf-maint-info">
+              <html:div class="zrf-maint-head">
+                <html:span class="zrf-maint-name" data-l10n-id="cache-status-heading"></html:span>
+                <html:code class="zrf-maint-file">refflow-cache/index.json</html:code>
+              </html:div>
+              <html:p id="__addonRef__-cache-usage" class="zrf-maint-desc" role="status" aria-live="polite" data-l10n-id="cache-usage-loading"></html:p>
+              <html:p class="zrf-maint-desc" data-l10n-id="cache-cleanup-help"></html:p>
+            </html:div>
+            <html:div class="zrf-maint-btns">
+              <html:button type="button" id="__addonRef__-cache-clean" class="zrf-btn-secondary" data-l10n-id="cache-clean-expired"></html:button>
+              <html:button type="button" id="__addonRef__-cache-clear-all" class="zrf-btn-secondary zrf-btn-danger" data-l10n-id="cache-clear-all"></html:button>
+            </html:div>
+          </html:div>
         </html:div>
-        <html:div class="refflow-secret-row">
-          <html:input type="password" id="__addonRef__-semanticscholar-key" class="refflow-service-input" preference="extensions.zotero.__addonRef__.semanticScholarKey" autocomplete="off" />
-          <html:button type="button" class="refflow-btn-secondary refflow-secret-toggle" data-secret-toggle="__addonRef__-semanticscholar-key" aria-controls="__addonRef__-semanticscholar-key" aria-pressed="false" data-l10n-id="key-toggle-show"></html:button>
-        </html:div>
-        <html:div class="refflow-service-footer">
-          <html:p class="refflow-pref-description" data-l10n-id="semanticScholarKey-description"></html:p>
-          <html:a href="https://www.semanticscholar.org/product/api#api-key-form" data-l10n-id="semanticScholarKey-get" target="_blank"></html:a>
+
+        <html:div class="zrf-maint-foot" id="__addonRef__-reset-group">
+          <html:div class="zrf-reset-info">
+            <html:span class="zrf-maint-name" data-l10n-id="reset-heading"></html:span>
+            <html:span id="__addonRef__-reset-status" class="zrf-field-hint" role="status" aria-live="polite" data-l10n-id="reset-description"></html:span>
+          </html:div>
+          <html:button type="button" id="__addonRef__-reset-defaults" class="zrf-btn-secondary zrf-btn-danger" data-l10n-id="reset-defaults"></html:button>
         </html:div>
       </html:div>
 
-      <html:div class="refflow-service-card">
-        <html:div class="refflow-service-header">
-          <html:span class="refflow-service-badge" data-l10n-id="service-badge-api"></html:span>
-          <html:label data-l10n-id="connectedPapersKey-label" for="__addonRef__-connectedpapers-key" class="refflow-service-name"></html:label>
-        </html:div>
-        <html:div class="refflow-secret-row">
-          <html:input type="password" id="__addonRef__-connectedpapers-key" class="refflow-service-input" preference="extensions.zotero.__addonRef__.connectedPapersKey" autocomplete="off" />
-          <html:button type="button" class="refflow-btn-secondary refflow-secret-toggle" data-secret-toggle="__addonRef__-connectedpapers-key" aria-controls="__addonRef__-connectedpapers-key" aria-pressed="false" data-l10n-id="key-toggle-show"></html:button>
-        </html:div>
-        <html:div class="refflow-service-footer">
-          <html:p class="refflow-pref-description" data-l10n-id="connectedPapersKey-description"></html:p>
-          <html:a href="https://www.connectedpapers.com" data-l10n-id="connectedPapersKey-get" target="_blank"></html:a>
-        </html:div>
-      </html:div>
-    </html:div>
-  </html:details>
-
-  <!-- 模块 6：关于与诊断 -->
-  <html:details class="refflow-setting-group" aria-labelledby="refflow-about-title">
-    <html:summary><html:span id="refflow-about-title" data-l10n-id="about-caption"></html:span></html:summary>
-    <html:div class="refflow-setting-group-body">
-      <html:div class="refflow-setting-subgroup" id="__addonRef__-about">
-        <html:p data-l10n-id="about-maintainer"></html:p>
-        <html:p data-l10n-id="about-origin"></html:p>
-        <html:p data-l10n-id="about-updates" data-l10n-args='{"minVersion": "__minVersion__", "maxVersion": "__maxVersion__"}'></html:p>
-        <html:p class="refflow-about-build"><html:span data-l10n-id="about-build-date"></html:span> <html:span>__buildTime__</html:span></html:p>
-        <html:div class="refflow-about-links">
-          <html:a id="__addonRef__-project-link" href="__homepage__" data-l10n-id="about-project"></html:a>
-          <html:a id="__addonRef__-issues-link" href="__issuesURL__" data-l10n-id="about-issues"></html:a>
-          <html:a href="__upstreamURL__" data-l10n-id="about-upstream"></html:a>
-          <html:a id="__addonRef__-release-notes-link" href="__releaseNotesURL__" data-l10n-id="about-release-notes"></html:a>
-          <html:a id="__addonRef__-download-link" href="__downloadURL__" data-l10n-id="about-download"></html:a>
+      <html:div class="zrf-card" id="__addonRef__-about">
+        <html:h2 class="zrf-card-title" data-l10n-id="about-caption"></html:h2>
+        <html:div class="zrf-stack">
+          <html:p class="zrf-field-hint" data-l10n-id="about-maintainer"></html:p>
+          <html:p class="zrf-field-hint" data-l10n-id="about-origin"></html:p>
+          <html:p class="zrf-field-hint" data-l10n-id="about-updates" data-l10n-args='{"minVersion": "__minVersion__", "maxVersion": "__maxVersion__"}'></html:p>
+          <html:p class="zrf-field-hint"><html:span data-l10n-id="about-build-date"></html:span> <html:span>__buildTime__</html:span></html:p>
+          <html:div class="zrf-about-links">
+            <html:a id="__addonRef__-project-link" href="__homepage__" data-l10n-id="about-project"></html:a>
+            <html:a id="__addonRef__-issues-link" href="__issuesURL__" data-l10n-id="about-issues"></html:a>
+            <html:a href="__upstreamURL__" data-l10n-id="about-upstream"></html:a>
+            <html:a id="__addonRef__-release-notes-link" href="__releaseNotesURL__" data-l10n-id="about-release-notes"></html:a>
+            <html:a id="__addonRef__-download-link" href="__downloadURL__" data-l10n-id="about-download"></html:a>
+          </html:div>
         </html:div>
       </html:div>
+    </html:section>
+  </html:div>
 
-      <html:div class="refflow-setting-subgroup" id="__addonRef__-reset-group">
-        <html:h3 data-l10n-id="reset-heading"></html:h3>
-        <html:p class="refflow-subgroup-desc" data-l10n-id="reset-description"></html:p>
-        <html:div class="refflow-status-actions">
-          <html:button type="button" id="__addonRef__-reset-defaults" class="refflow-btn-secondary" data-l10n-id="reset-defaults"></html:button>
-          <html:span id="__addonRef__-reset-status" class="refflow-status-hint" role="status" aria-live="polite"></html:span>
-        </html:div>
-      </html:div>
-    </html:div>
-  </html:details>
-
+  <html:footer class="zrf-settings-footer">
+    <html:span data-l10n-id="prefs-footer"></html:span>
+  </html:footer>
 </vbox>

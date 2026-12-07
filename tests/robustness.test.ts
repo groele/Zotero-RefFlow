@@ -380,15 +380,17 @@ test("ReferenceCards.menu disables import and rollback menu items when parent is
   assert.equal(Boolean(byAction["open"]?.disabled), false, "open must remain enabled for read-only parent");
 });
 
-test("Preferences panel adheres to 5+1 modular architecture and covers all core feature preferences", () => {
+test("Preferences panel adheres to BridgeFlow-aligned 6-tab architecture and covers all core feature preferences", () => {
   const xhtml = fs.readFileSync("addon/chrome/content/preferences.xhtml", "utf8");
 
-  // 1. 验证 6 个 details 组
-  const groups = [...xhtml.matchAll(/<html:details\s+class="refflow-setting-group"/g)];
-  assert.equal(groups.length, 6, "Preferences panel must contain exactly 6 modular groups");
+  // 1. 验证 6 个横向标签页与对应面板
+  const tabs = [...xhtml.matchAll(/role="tab"/g)];
+  const panels = [...xhtml.matchAll(/role="tabpanel"/g)];
+  assert.equal(tabs.length, 6, "Preferences panel must contain exactly 6 tabs");
+  assert.equal(panels.length, 6, "Preferences panel must contain exactly 6 tabpanels");
 
-  // 2. 验证首组默认展开
-  assert.ok(xhtml.includes('open="open"'), "First group (Retrieval & Sources) must be open by default");
+  // 2. 验证首标签页默认激活
+  assert.ok(xhtml.includes('id="zrf-tab-overview" class="zrf-tab-btn is-active" role="tab" aria-selected="true"'), "Overview tab must be active by default");
 
   // 3. 验证关键配置项偏好映射覆盖
   const expectedPrefs = [

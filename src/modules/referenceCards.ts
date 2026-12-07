@@ -13,6 +13,8 @@ import { openReferenceCardMenu, type CardFilterMode } from "./referenceCardMenu"
 import { executeCardSettingsAction } from "./cardSettingsActions";
 import { createReferenceCardRow, type CardRowContext } from "./referenceCardRow";
 import { remountVirtualWindow, measureAverageRowHeight } from "./referenceCardsVirtual";
+import { ReferenceToolbar } from "./referenceToolbar";
+import { formatReferences } from "./referenceExport";
 
 /** Compact reference cards and selection behavior aligned with the supplied XPI. */
 export default class ReferenceCards {
@@ -47,10 +49,43 @@ export default class ReferenceCards {
   private searchIndex = new WeakMap<ItemBaseInfo, string>();
   private filterMode: CardFilterMode = "all";
   private scrollRaf = 0;
+  private toolbar: ReferenceToolbar;
 
   constructor(private views: Views, private body: HTMLElement, private grid: HTMLElement, private search: HTMLInputElement, listLabel = "Reference list") {
     this.batchResults = new BatchResults(views, body, grid);
     this.journalStatus = new JournalStatus(views, body, grid);
+    this.toolbar = new ReferenceToolbar({
+      body,
+      getFilterMode: () => this.filterMode,
+      setFilterMode: (mode) => { this.filterMode = mode; this.filter(); this.toolbar.sync(); },
+      getSortBy: () => String(Zotero.Prefs.get(`${config.addonRef}.sortBy`) || "Original"),
+      cycleSortBy: async () => {
+        const order = ["Original", "Recency", "Cited Count"];
+        const cur = String(Zotero.Prefs.get(`${config.addonRef}.sortBy`) || "Original");
+        const next = order[(order.indexOf(cur) + 1) % order.length];
+        Zotero.Prefs.set(`${config.addonRef}.sortBy`, next);
+        await this.views.sortReferences(this.body);
+        this.toolbar.sync();
+      },
+      getAllRefs: () => this.refs,
+      getSelectedRefs: () => [...this.selected],
+      selectAllFiltered: () => { for (const r of this.filtered()) this.selected.add(r); this.updateSelection(); },
+      clearSelection: () => { this.selected.clear(); this.updateSelection(); },
+      importUnimported: async () => {
+        const missing = this.refs.filter((r) => !r._item);
+        if (!missing.length) return;
+        this.selected.clear();
+        for (const r of missing) this.selected.add(r);
+        this.updateSelection();
+        await this.runSettingsAction("import-selected");
+      },
+      importSelected: async () => { await this.runSettingsAction("import-selected"); },
+      copyExport: (fmt) => {
+        const target = this.selected.size ? [...this.selected] : this.filtered();
+        if (target.length) this.views.utils.copyText(formatReferences(target, fmt), false);
+      },
+    });
+    if (this.toolbar.root) search.after?.(this.toolbar.root);
     const onInput = () => { globalThis.clearTimeout(this.searchTimer); this.searchTimer = globalThis.setTimeout(() => this.filter(), 80); };
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); globalThis.clearTimeout(this.searchTimer); search.value = ""; this.filter(); } };
     const onContextMenu = (event: MouseEvent) => { event.preventDefault(); this.menu(event); };
@@ -77,8 +112,8 @@ export default class ReferenceCards {
     this.cleanup.push(() => search.removeEventListener("input", onInput), () => search.removeEventListener("keydown", onKeyDown), () => grid.removeEventListener("contextmenu", onContextMenu));
   }
 
-  dispose() { if (this.disposed) return; this.disposed = true; this.cleanup.forEach(cleanupSync); this.cleanup = []; for (const menu of this.menus) cleanupSync(() => menu.remove()); this.menus.clear(); globalThis.clearTimeout(this.searchTimer); this.clear(); }
-  clear(preserveResults = false) { if (!preserveResults) { this.filterMode = "all"; this.indices = new ListIndices(); this.batchResults.clear(); this.journalStatus.clear(); } this.generation++; this.matchGeneration++; this.matchCurrent = undefined; this.listCurrent = undefined; this.windowStart = 0; this.virtualCount = 0; this.observer?.disconnect(); this.matchQueue = []; globalThis.clearTimeout(this.searchTimer); globalThis.clearTimeout(this.hoverTimer); this.clearTip(); this.selected.clear(); this.refs = []; this.rows = []; this.empty?.remove(); this.empty = undefined; this.grid.replaceChildren(); this.search.value = ""; }
+  dispose() { if (this.disposed) return; this.disposed = true; this.toolbar.dispose(); this.cleanup.forEach(cleanupSync); this.cleanup = []; for (const menu of this.menus) cleanupSync(() => menu.remove()); this.menus.clear(); globalThis.clearTimeout(this.searchTimer); this.clear(); }
+  clear(preserveResults = false) { if (!preserveResults) { this.filterMode = "all"; this.indices = new ListIndices(); this.batchResults.clear(); this.journalStatus.clear(); } this.generation++; this.matchGeneration++; this.matchCurrent = undefined; this.listCurrent = undefined; this.windowStart = 0; this.virtualCount = 0; this.observer?.disconnect(); this.matchQueue = []; globalThis.clearTimeout(this.searchTimer); globalThis.clearTimeout(this.hoverTimer); this.clearTip(); this.selected.clear(); this.refs = []; this.rows = []; this.empty?.remove(); this.empty = undefined; this.grid.replaceChildren(); this.search.value = ""; this.toolbar.sync(); }
   private clearTip() { const tip = this.tip; this.tip = undefined; if (tip) { globalThis.clearTimeout(tip.tipTimer); tip.clear(); } }
   private drainMatches() { while (this.matchActive < 4 && this.matchQueue.length) { const match = this.matchQueue.shift()!; this.matchActive++; void match().catch(error => ztoolkit.log(error)).finally(() => { this.matchActive--; if (!this.disposed) this.drainMatches(); }); } }
   private queueLibraryMatch(row: HTMLElement, parent: Zotero.Item, current: () => boolean) {
@@ -105,6 +140,7 @@ export default class ReferenceCards {
       let warning = row.querySelector<HTMLElement>(".reference-retracted");
       if (ref.retraction?.isRetracted) { if (!warning) { warning = row.ownerDocument.createElement("span"); warning.className = "reference-retracted"; row.querySelector(".reference-description")!.prepend(warning); } warning.textContent = getString("relatedbox-retracted-badge"); warning.title = ref.retraction.reason || ""; }
       else warning?.remove();
+      this.toolbar.sync();
     });
   }
 
@@ -139,7 +175,7 @@ export default class ReferenceCards {
   }
   private filtered() { return this.refs.filter(ref => this.matches(ref)); }
   private subset(): ItemBaseInfo[] { return this.selected.size ? [...this.selected] : this.filtered(); }
-  private updateSelection() { for (const row of this.rows) { const selected = this.selected.has((row as any).reference); row.classList.toggle("selected", selected); row.setAttribute("aria-selected", String(selected)); } }
+  private updateSelection() { for (const row of this.rows) { const selected = this.selected.has((row as any).reference); row.classList.toggle("selected", selected); row.setAttribute("aria-selected", String(selected)); } this.toolbar.sync(); }
   private select(index: number, event: MouseEvent | KeyboardEvent) {
     const ref = this.refs[index];
     if (!ref) return;
@@ -230,6 +266,7 @@ export default class ReferenceCards {
     if ((this.body.ownerDocument.defaultView as any).IntersectionObserver) this.observer = new (this.body.ownerDocument.defaultView as any).IntersectionObserver((entries: IntersectionObserverEntry[]) => {
       for (const entry of entries) if (entry.isIntersecting) { this.observer?.unobserve(entry.target); this.queueLibraryMatch(entry.target as HTMLElement, parent, current); }
       this.drainMatches();
+      this.toolbar.sync();
     }, { rootMargin: "80px" });
 
     const ctx = this.rowContext();
@@ -271,6 +308,7 @@ export default class ReferenceCards {
         else this.observer?.observe(row);
       }
       this.drainMatches();
+      this.toolbar.sync();
     }
   }
   updateStatus() { if (this.search.value.trim() && !this.virtual) this.filter(); }

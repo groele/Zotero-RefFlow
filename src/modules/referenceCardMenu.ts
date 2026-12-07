@@ -5,6 +5,7 @@ import BatchImporter from "./batchImporter";
 import { JournalCommitPendingError, JournalUnavailableError } from "./batchJournal";
 import { importFailureText, importErrorText, importSummaryText } from "./importErrors";
 import { navigateToPdfReference } from "./readerNavigation";
+import { exportReferencesToFile, formatReferences } from "./referenceExport";
 
 export type CardFilterMode = "all" | "unimported" | "imported" | "oa" | "retracted";
 
@@ -101,6 +102,11 @@ export function openReferenceCardMenu(ctx: ReferenceCardMenuContext, event?: Mou
   add("cards-copy-text", () => ctx.views.utils.copyText(refsAtOpen.map(ref => ref.text || ref.title).join("\n"), false));
   add("cards-copy-doi", () => ctx.views.utils.copyText(refsAtOpen.map(ref => ref.identifiers?.DOI).filter(Boolean).join("\n"), false));
   add("cards-copy-url", () => ctx.views.utils.copyText(refsAtOpen.map(ref => ref.url || (ref.identifiers?.DOI ? `https://doi.org/${ref.identifiers.DOI}` : "")).filter(Boolean).join("\n"), false));
+  add("cards-copy-bibtex", () => ctx.views.utils.copyText(formatReferences(refsAtOpen, "bibtex"), false));
+  add("cards-copy-markdown", () => ctx.views.utils.copyText(formatReferences(refsAtOpen, "markdown"), false));
+  add("cards-export-bibtex", () => exportReferencesToFile(refsAtOpen, "bibtex", ctx.body.ownerDocument.defaultView!));
+  add("cards-export-ris", () => exportReferencesToFile(refsAtOpen, "ris", ctx.body.ownerDocument.defaultView!));
+  add("cards-export-csv", () => exportReferencesToFile(refsAtOpen, "csv", ctx.body.ownerDocument.defaultView!));
 
   target = popup;
   add("cards-open", () => refsAtOpen.slice(0, 20).forEach(ref => ctx.openRef(ref)));
@@ -119,9 +125,10 @@ export function openReferenceCardMenu(ctx: ReferenceCardMenuContext, event?: Mou
       owner: ctx.body,
       collections: collectionsAtOpen,
       downloadOA: Boolean(Zotero.Prefs.get(`${config.addonRef}.downloadOA`)),
-      createSubCollection: true,
-      createManifestNote: true,
-      resolveMissingDOI: true
+      createSubCollection: Zotero.Prefs.get(`${config.addonRef}.import.createSubCollection`) !== false,
+      createManifestNote: Zotero.Prefs.get(`${config.addonRef}.import.createManifestNote`) !== false,
+      resolveMissingDOI: Zotero.Prefs.get(`${config.addonRef}.import.resolveMissingDOI`) !== false,
+      autoTag: String(Zotero.Prefs.get(`${config.addonRef}.import.autoTag`) || "").trim() || undefined
     }, chosen.map(ref => allAtOpen.indexOf(ref) + 1));
     if (samePanel()) {
       ctx.invalidateLibraryMatches();

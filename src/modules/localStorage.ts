@@ -205,6 +205,15 @@ export default class LocalStorage {
       if (key && !this.disposed && this.entries[key]) { this.evict(key); this.schedule(); }
     });
   }
+  async clearAll() {
+    return this.serialized(async () => {
+      if (this.disposed) return;
+      const keys = Object.keys(this.entries);
+      if (!keys.length) return;
+      for (const key of keys) this.evict(key);
+      this.schedule();
+    });
+  }
   async flush() {
     if (this.timer) { globalThis.clearTimeout(this.timer); this.timer = undefined; }
     return this.serialized(async () => {
