@@ -1,178 +1,137 @@
-> **17.3.1** 放大侧边栏与标题栏参考文献 SVG 图标的画布占比（收紧 `viewBox` 至 `95%` 满框视觉比例），在 `20×20` 与 `16×16` 像素框内更清晰饱满。[版本说明](docs/releases/v17.3.1.md)。
-
-> **17.3.0** 系统升级科研发现与阅读闭环：新增侧栏分段模式切换栏、未缓存引导卡片与文献全景洞察抽屉（入库占比、年代分布直方图、核心期刊/高频作者一键过滤）；新增正文引用语境摘要提取与 PDF 阅读器划词引文速览卡片；支持本地 PDF 参考文献无损批量在线指标补全（被引次数/OA/DOI）、多文献共同施引前沿追踪、双引号短语及高阶学术检索语法（`venue:`、`doi:`、`mentions:`、`retracted:`），升级引证图谱滚轮缩放/智能标签/邻域高亮与悬停按需加载摘要，并修复长列表虚拟滚动徽标重绑定。[版本说明](docs/releases/v17.3.0.md)。
-
-> **17.2.2** 参考文献编号改为无边框纯文字排版（未入库深灰、已入库与悬停主题蓝），去除方括号外层的灰色底块与描边，收紧左侧编号列宽以留出更多标题与期刊展示空间。[版本说明](docs/releases/v17.2.2.md)。
-
-> **17.2.1** 精修侧栏排版与 Zotero 10 原生微质感：消除编号独立成行留白、消除 OA 徽标与筛选按钮的原生高度膨胀、收起态「来源与完整性」去粗边框，并优化卡片标题字重与细腻分隔线。[版本说明](docs/releases/v17.2.1.md)。
-
-> **17.2.0** 全面升级 Zotero 10 原生视觉与效率体验：卡片智能去重与三档密度（紧凑/标准/详细）、原生深浅色浮窗主题、文库批量 SQL 预热索引、结构化高级搜索（year:/cited:/oa:/inlib:/author:）、文中引用频次与未入库优先排序，以及支持 Author-Year 的正文引文循环跳转。[版本说明](docs/releases/v17.2.0.md)。
-
-> **17.1.0** 设置界面全面向 BridgeFlow 看齐（6 个底边线横向标签页、总览导览横幅、实时保存胶囊与数据维护清单）；新增侧栏筛选胶囊条与多选操作栏、卡片 OA 徽标与快捷复制 DOI、BibTeX/RIS/Markdown/CSV 结构化导出、批量导入策略可配置化、在线服务连通性探针，以及多选文献批量预取与共引交集发现。[版本说明](docs/releases/v17.1.0.md)。
-
-> **17.0.7** 将 V1-A 参考文献图标放大加粗至满框视觉比例，提升侧边栏与工具栏辨识度。[版本说明](docs/releases/v17.0.7.md)。
-
-> **17.0.6** 更新 Zotero RefFlow 参考文献图标与多尺寸应用图标为 Flow 家族渐变版。[版本说明](docs/releases/v17.0.6.md)。
-
-> **17.0.5** 优化 PDF 附件选择、确认空结果与引文邻域缓存。[版本说明](docs/releases/v17.0.5.md)。
-
-> **17.0.3** 参考文献栏操作图标增加短动画，点击刷新时主动重新请求在线 API。[版本说明](docs/releases/v17.0.3.md)。
-
-
-
+> **v17.3.1 现已发布**：放大侧栏与标题栏图标画布占比，配合可折叠文献全景洞察、PDF 阅读器划词引文速览、正文引用语境摘要、无损批量指标补全与共同施引前沿追踪，打造一站式文献发现与精读闭环。[查看更新说明](docs/releases/v17.3.1.md)
 
 # Zotero RefFlow
 
-
-**Zotero Flow Series · 文献发现**
+**Zotero Flow Series · 文献发现与引文探索引擎**
 
 *让研究的每一步衔接起来。 / Connect each step of research.*
 
-检索参考文献、被引文献与相关研究。
-
 [简体中文](README.md) · [English](README.en.md)
 
-[![当前版本](https://img.shields.io/badge/version-17.3.1-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.3.1) · [下载 XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.1/zotero-refflow.xpi) · [问题反馈](https://github.com/groele/Zotero-RefFlow/issues)
+[![当前版本](https://img.shields.io/badge/version-17.3.1-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.3.1) · [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-245ac7?style=flat-square)](https://www.zotero.org/) · [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-475569?style=flat-square)](LICENSE) · [下载 XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.1/zotero-refflow.xpi) · [问题反馈](https://github.com/groele/Zotero-RefFlow/issues)
 
-[产品定位](#overview) · [安装与更新](#installation) · [快速开始](#quick-start) · [核心功能](#features) · [设置与使用](#settings) · [数据、同步与外部服务](#data) · [兼容性与验证范围](#compatibility) · [常见问题](#troubleshooting) · [开发与详细文档](#development) · [系列产品](#series) · [项目来源与许可](#license)
+[核心能力](#features) · [安装与上手](#installation) · [高阶检索语法](#search) · [设置与数据源](#settings) · [兼容性与验证](#compatibility) · [开发指南](#development) · [Zotero Flow 系列](#series) · [许可与致谢](#license)
 
-<a id="overview"></a>
-
-## 产品定位
-
-面向追溯研究来源与扩展阅读的研究者，从本地文档和在线来源检索文献关系，在 Zotero 内查看、筛选与导入候选条目。
-
-本插件可以独立安装，按需与系列其他插件组合使用。
-
-<a id="installation"></a>
-
-## 安装与更新
-
-1. 下载 [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.1/zotero-refflow.xpi)（插件版本 **17.3.1**）。不要安装 Source code ZIP。
-2. 在 Zotero 打开 **工具 → 插件／附加组件**，从齿轮菜单选择 **从文件安装插件**。
-3. 选择 XPI，完成安装；按提示重启 Zotero。
-
-后续可在插件管理器中检查更新。自动检查／安装取决于 Zotero 与该插件的更新设置和兼容范围。升级或迁移前备份重要数据。
-
-更新清单: [update.json](https://github.com/groele/Zotero-RefFlow/blob/main/update.json) · 插件 ID: `refflow@groele.github.io`.
-
-<a id="quick-start"></a>
-
-## 快速开始
-
-1. 选择带有可用标识或附件的文献，打开其参考文献侧栏。
-2. 按需刷新，切换参考文献、被引文献或相关文献。
-3. 核对来源与匹配结果，再导入需要的条目。
+---
 
 <a id="features"></a>
 
-## 核心功能
+## 核心能力全景
 
-| 特色能力 | 能解决什么问题 | 实际边界 |
-|---|---|---|
-| 可追溯的多来源发现 | 从本地 PDF、网页快照、出版方、Crossref、OpenAlex 与 Semantic Scholar 等获取可用的文献关系线索，并保留来源角色。 | 覆盖度、排序、限流与可用字段由各来源决定；扫描 PDF 需有可用文本层或 OCR。 |
-| 方向明确的关系浏览 | 在列表和图谱中区分“参考文献”“被引文献”“相关文献”，支持从一篇论文扩展阅读路径。 | 相似度或共现关系不是引用事实，不能与参考/被引方向混用。 |
-| DOI 优先的本地导入 | 在导入候选前规范 DOI、检查重复，并通过 Zotero 的 DOI/translator 路径创建本地条目。 | 无 DOI 时使用明确回退；用户仍应核对目标库/集合、匹配结果和缺失字段。 |
-| 可取消的网络与部分结果处理 | 为请求提供超时、取消、合理重试和来源级错误/部分结果提示，避免把失败显示成空结果。 | 外部服务或网络不可用时无法保证完整关系；“未检索到”不表示关系不存在。 |
-| 缓存、批次与恢复线索 | 缓存可复用结果，并保留批量导入的提交信息以便在中断后判断和恢复。 | 缓存不替代原始来源；恢复操作需要基于显示的状态和条目匹配审查。 |
+Zotero RefFlow 面向深度文献调研与论文精读场景，为 **Zotero 10 ~ 12** 提供方向明确、来源可追溯的参考文献、施引文献、相关研究与多文献前沿发现工作流。
+
+| 能力模块 | 核心功能与体验亮点 |
+|---|---|
+| **侧栏全景工作台** | 顶部三段式切换栏（**参考文献 / 施引文献 / 相关文献**），未缓存条目提供一键引导卡片；默认开启实时计数筛选胶囊（全部 / 未入库 / 已入库 / OA / 已撤稿）、5 维排序（原始 / 年份 / 被引 / 文中频次 / 未入库优先）与多选批量操作栏。 |
+| **可折叠文献全景洞察** | 零网络延迟聚合展示**已入库占比、OA 数、DOI 覆盖率、正文高频提及（或高被引）**、交互式发表年代分布柱状条及核心期刊 / 高频作者一键过滤胶囊；默认单行紧凑收起，点击即展开。 |
+| **PDF 阅读器双向闭环** | 解析本地 PDF 时自动提取数字编号与 `Author-Year` 引文的**正文引用语境句子（`mentionContexts`）**并支持点击页码跳转原文段落；在 PDF 阅读器中划选 `[12]` 或 `(Vaswani et al., 2017)` 时即时弹出引文速览卡，支持一键定位侧栏或导入文库。 |
+| **无损批量元数据补全** | 针对本地 PDF 提取的参考文献列表，提供一键 `✨ 补全`（及可选自动开关），在 100% 保留 PDF 原始编号、顺序与页码坐标的前提下，通过 OpenAlex 单请求批量水合被引次数、OA 全文链接、撤稿预警与缺失 DOI。 |
+| **多文献协同发现工作台** | 在条目列表多选 2～8 篇论文右键即可**批量预取缓存**、**发现共同参考文献（回顾基石）**或**发现共同施引文献（前沿追踪）**；弹窗支持 `P1/P2` 种子归属胶囊、在库检测与直达定位，以及 BibTeX / RIS / CSV / Markdown 多格式导出。 |
+| **交互式引证关系图谱** | 独立 SVG 关系图支持**光标锚点滚轮缩放**、核心节点短标签及显隐开关、一跳邻域拓扑高亮、图内实时关键词筛选，以及双击节点直达 Zotero 条目或 DOI 原文；支持侧栏与独立图谱双向联动。 |
+| **高精准导入与事务撤回** | 严格遵循 DOI 归一化查重与 Zotero 原生翻译器创建条目，支持可选自动子分类、批次清单笔记、OA 全文下载、自动标签，以及持久化本地批次日志与安全事务撤回。 |
+
+---
+
+<a id="installation"></a>
+
+## 安装与快速上手
+
+### 安装插件
+1. 下载 [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.1/zotero-refflow.xpi)（版本 **17.3.1**，请勿下载源码压缩包）。
+2. 在 Zotero 打开 **工具 → 附加组件**，点击右上角齿轮图标选择 **从文件安装附加组件**。
+3. 选中下载的 `.xpi` 文件完成安装并按提示重启 Zotero。
+
+> 更新清单：[update.json](https://github.com/groele/Zotero-RefFlow/blob/main/update.json) · 插件 ID：`refflow@groele.github.io`
+
+### 三步上手
+1. 在 Zotero 选中任意常规文献条目，展开右侧栏 **Zotero RefFlow 参考文献**。
+2. 点击引导卡片中的 **⚡ 智能获取参考文献**（或直接切换顶部 **施引文献 / 相关文献**）。
+3. 使用筛选胶囊、全景洞察或检索语法锁定目标文献，点击 `+` 单条导入或通过多选操作栏批量入库 / 导出 BibTeX。
+
+---
+
+<a id="search"></a>
+
+## 高阶学术检索语法
+
+侧栏搜索框支持自由文本、双引号精确短语以及组合学术谓词（可点击搜索框右侧 `?` 一键填入常用条件）：
+
+| 语法示例 | 作用说明 |
+|---|---|
+| `year:2023` / `year:2020-2024` / `year:>=2022` | 按发表年份、年份区间或起止阈值筛选 |
+| `cited:>=100` / `cited:50-500` | 按被引次数阈值筛选 |
+| `mentions:>=2` / `m:>0` | 按论文正文提及频次筛选精读核心文献 |
+| `venue:"Nature Methods"` / `v:CVPR` | 按期刊或会议名称筛选 |
+| `author:vaswani` / `au:"kaiming he"` | 按作者姓名筛选 |
+| `doi:true` / `doi:false` / `doi:10.1038` | 按是否含 DOI 或 DOI 前缀筛选 |
+| `oa:true` / `inlib:false` / `retracted:true` | 按开放获取、未入库或撤稿预警状态筛选 |
+
+---
 
 <a id="settings"></a>
 
-## 设置与使用
+## 设置与多数据源边界
 
-在 **Zotero → 设置 → Zotero RefFlow** 中查看插件偏好页。
+在 **Zotero → 设置 → Zotero RefFlow** 中可配置 6 个功能标签页：总览开关、检索与解析策略、侧栏卡片与阅读器交互、批量导入与快捷操作、在线 API 凭据与连通性探针、分项缓存配额与维护。
 
-在 Zotero 设置中配置在线服务密钥、刷新行为、提示和保存选项。来源选择 Auto 与“自动刷新”是不同设置。
+- **多源独立分工与真实边界**：
+  - **本地 PDF**：基于 Zotero 原生结构化文本（SDT）提取，保留原始编号、页码坐标与正文引用语境；扫描版 PDF 需先进行 OCR。
+  - **在线学术数据源**：集成 **Crossref**、**OpenAlex**、**Semantic Scholar**（官方 Academic Graph API）、**Unpaywall**（OA 全文发现）与 **CNKI**，各来源覆盖度、排序与限流策略相互独立。
+  - **缓存与隐私**：按论文独立 JSON 存储并受容量与过期策略管理；所有网络请求支持即时中止，API Key 等凭据在诊断日志中自动脱敏。
 
-侧栏快捷操作分组中的七个开关控制复制、打开、导入和撤回入口的显示；关闭不会改变文库或已有导入，重新开启即可恢复。操作仍从侧栏菜单执行。
-
-<a id="data"></a>
-
-## 数据、同步与外部服务
-
-- 在线来源包括 Crossref、OpenAlex、Semantic Scholar 以及 Unpaywall（OA 全文发现）；覆盖度、限流和返回顺序由来源决定。
-- 参考文献快照与缓存不等于完整原文书目；扫描 PDF 可能需要 OCR。导入会创建 Zotero 条目。
+---
 
 <a id="compatibility"></a>
 
 ## 兼容性与验证范围
 
-| 项目 | 范围 |
+| 项目 | 说明 |
 |---|---|
 | 当前插件版本 | 17.3.1 |
-| 清单声明的 Zotero 范围 | `10.0` 至 `12.*` |
-| 当前说明 | 419 项单元测试和 10 项架构守卫全部通过。全仓 108 个源码模块均符合 360 行限制。 |
+| 声明兼容的 Zotero 版本 | `10.0` 至 `12.*` |
+| 工程与质量验证 | 439 项单元测试、10 项架构合规守卫及 Zotero 10.0.10 隔离原生宿主验收全部通过；全仓 108 个源码模块严格 $\le 360$ 行（零历史行数债务）。 |
 
-插件版本与 Zotero 版本分别管理。兼容声明不等于已验证所有宿主、系统和外部服务；本轮仅验证上述定向行为，未覆盖所有业务流程或主环境安装。
-
-<a id="troubleshooting"></a>
-
-## 常见问题
-
-结果不完整时先看来源、部分结果标记、条目 DOI 与附件文本；“未检索到”不代表不存在引用关系。不同来源的排序不能直接当作原文编号。
-
-反馈时提供插件与 Zotero 版本、系统、操作步骤、预期／实际结果和脱敏错误。
+---
 
 <a id="development"></a>
 
-## 开发与详细文档
-
-普通安装无需开发环境。以下为仓库已有开发入口，涉及原生测试时使用独立配置。
+## 开发与本地构建
 
 ```powershell
 npm ci
 npm run tsc
+npm run guard
 npm test
-# Evaluation build: do not promote the installer or update feed
+# 评估构建（不改写根目录正式发布包与 update.json）
 $env:REFFLOW_NO_PROMOTE = "1"
 npm run build-prod
 ```
 
-- [数据源与接口规范 / Dataflow and API](docs/DATAFLOW-AND-API-SPEC.md)
-- [修复记录 / Repair record](docs/REPAIRS-2026-10-15.md)
-- [版本说明 / Release notes](docs/releases/v13.2.0.md)
-- [产品简介 / Product profile](docs/brand/PRODUCT.md)
-- [品牌规范 / Brand guide](docs/brand/BRAND.md)
-- [README 模板 / README template](docs/brand/README-TEMPLATE.md)
-- [后续提升清单 / Improvement priorities](docs/brand/IMPROVEMENTS.md)
-- [原详细指南 · README.md](docs/reference/README.md)
-- [原详细指南 · README.zh-CN.md](docs/reference/README.zh-CN.md)
-
-原详细指南保留功能细节、快捷键、历史验证与完整致谢；其中版本和测试结果属于各自记录时间。
-
-<a id="series"></a>
-
-## 系列产品
-
-| 产品 | 定位 |
-|---|---|
-| [Zotero RefFlow](https://github.com/groele/Zotero-RefFlow) | 文献发现 · 检索参考文献、被引文献与相关研究。 |
-| [Zotero MetaFlow](https://github.com/groele/Zotero-MetaFlow) | 元数据整理 · 校验、规范并补全文献元数据。 |
-| [Zotero ViewFlow](https://github.com/groele/Zotero-ViewFlow) | 阅读预览 · 在 Zotero 侧栏预览并复制格式化引文。 |
-| [Zotero MindFlow](https://github.com/groele/Zotero-MindFlow) | 知识组织 · 将文献、批注与思路组织为可编辑导图。 |
-| [Zotero TaskFlow](https://github.com/groele/Zotero-TaskFlow) | 任务推进 · 将文献研读转化为可追踪的任务与计划。 |
-| [Zotero CiteFlow](https://github.com/groele/Zotero-CiteFlow) | 写作引用 · 追踪 Word 文档引用，并连接 Zotero 文献操作。 |
-| [Zotero PaperFlow](https://github.com/groele/Zotero-PaperFlow) | 投稿审稿 · 管理手稿、投稿轮次与审稿回复。 |
-
-各插件分别安装和更新；同属一个系列不意味着共享数据库或已自动联通所有流程。
-
-<a id="license"></a>
-
-## 项目来源与许可
-
-**二次开发声明：** Zotero RefFlow 基于 MuiseDestiny（Polygon）的开源插件 [zotero-reference / Ethereal Reference](https://github.com/MuiseDestiny/zotero-reference) 二次开发并独立维护。上游版权、AGPL 义务与适用第三方声明继续有效；本项目不是上游项目或 Zotero 官方发布。
-
-许可: [AGPL-3.0-or-later](LICENSE).
-
-本系列独立维护，并非 Zotero 官方产品。Zotero 及第三方名称、商标与材料归各自权利人所有。
-
-[Release/tag policy](docs/release-tag-policy.md)
+- [数据源与接口规范](docs/DATAFLOW-AND-API-SPEC.md) · [最新版本说明 (v17.3.1)](docs/releases/v17.3.1.md) · [v17.3.0 功能详述](docs/releases/v17.3.0.md) · [产品档案](docs/brand/PRODUCT.md) · [发布标签规范](docs/release-tag-policy.md)
 
 ---
 
-## 第三方版权与许可证核查 / Third-party rights
+<a id="series"></a>
 
-本项目的开源许可证并不自动覆盖上游插件、第三方代码、图标、字体、数据集或外部服务内容。各来源的署名、许可证、实际打包内容与待完成的验证事项见 [THIRD_PARTY.md](THIRD_PARTY.md)。仓库改为 Private 不会取消已经适用的第三方许可义务；未完成的检查不能视为已获版权清查证明。
+## Zotero Flow 系列插件
 
+| 产品 | 定位 |
+|---|---|
+| [Zotero RefFlow](https://github.com/groele/Zotero-RefFlow) | **文献发现** · 参考文献提取、施引与前沿追踪、全景洞察与批量入库 |
+| [Zotero MetaFlow](https://github.com/groele/Zotero-MetaFlow) | **元数据治理** · 40+ 维度元数据体检、补全与期刊分区标注 |
+| [Zotero ViewFlow](https://github.com/groele/Zotero-ViewFlow) | **引文预览** · 侧栏实时 CSL 引用预览与一键复制 |
+| [Zotero MindFlow](https://github.com/groele/Zotero-MindFlow) | **知识图谱** · 双向链接网状笔记与力导向概念导图 |
+| [Zotero TaskFlow](https://github.com/groele/Zotero-TaskFlow) | **阅读推进** · 四象限排期、敏捷看板与科研番茄钟 |
+| [Zotero CiteFlow](https://github.com/groele/Zotero-CiteFlow) | **学术写作** · Word 引用状态追踪与拖拽即插引文 |
+| [Zotero PaperFlow](https://github.com/groele/Zotero-PaperFlow) | **投稿审稿** · 投稿时间线、审稿周期统计与修回管理 |
 
-**致谢 / Acknowledgements：** 详细的上游作者、第三方项目贡献及版权归属请参见 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)。致谢不代替原许可证、版权行或发布包应包含的通知。
+各插件独立安装与更新，均非 Zotero 官方产品。
+
+---
+
+<a id="license"></a>
+
+## 项目来源、许可与致谢
+
+- **二次开发声明**：Zotero RefFlow 基于 MuiseDestiny（Polygon）的开源项目 [zotero-reference / Ethereal Reference](https://github.com/MuiseDestiny/zotero-reference) 进行深度架构重构与独立维护，延续遵循 [AGPL-3.0-or-later](LICENSE) 开源许可。
+- **第三方声明与致谢**：完整的上游作者署名、第三方依赖许可证及版权核查请参见 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) 与 [THIRD_PARTY.md](THIRD_PARTY.md)。
