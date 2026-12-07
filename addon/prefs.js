@@ -62,6 +62,8 @@ pref("extensions.zotero.__addonRef__.quickAction.rollback", true);
 pref("extensions.zotero.__addonRef__.showFilterBar", true);
 pref("extensions.zotero.__addonRef__.showCardOABadge", true);
 pref("extensions.zotero.__addonRef__.showCardQuickCopy", true);
+pref("extensions.zotero.__addonRef__.cardDensity", "standard");
+pref("extensions.zotero.__addonRef__.tipUseNativeTheme", true);
 pref("extensions.zotero.__addonRef__.import.createSubCollection", true);
 pref("extensions.zotero.__addonRef__.import.createManifestNote", true);
 pref("extensions.zotero.__addonRef__.import.resolveMissingDOI", true);

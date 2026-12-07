@@ -7,6 +7,42 @@ import BatchImporter from "./batchImporter";
 import { importSummaryText } from "./importErrors";
 
 const OVERLAY_ID = "refflow-cocitation-overlay";
+const STYLE_ID = "refflow-cocitation-style";
+
+function ensureDialogStyles(doc: Document): void {
+  if (doc.getElementById(STYLE_ID)) return;
+  const style = doc.createElement("style");
+  style.id = STYLE_ID;
+  style.textContent = `
+    #${OVERLAY_ID}{position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.42);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:20px;}
+    .zrf-cc-dialog{width:min(780px,92vw);max-height:84vh;display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-radius:10px;background:var(--material-background,light-dark(#ffffff,#1f2328));color:var(--fill-primary,light-dark(#1f2328,#eeeeee));border:1px solid var(--material-border,color-mix(in srgb,currentColor 18%,transparent));box-shadow:0 20px 52px rgba(0,0,0,.28);font-family:system-ui,"Microsoft YaHei UI","Microsoft YaHei",sans-serif;font-size:13px;}
+    .zrf-cc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+    .zrf-cc-title{margin:0;font-size:16px;font-weight:600;line-height:1.4;}
+    .zrf-cc-sub{margin:3px 0 0;font-size:12px;opacity:.72;line-height:1.45;}
+    .zrf-cc-close{width:28px;height:28px;border-radius:6px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:transparent;color:inherit;font-size:16px;cursor:pointer;flex:none;}
+    .zrf-cc-close:hover{background:color-mix(in srgb,currentColor 8%,transparent);}
+    .zrf-cc-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+    .zrf-cc-search{flex:1 1 200px;min-width:140px;padding:5px 8px;border-radius:6px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:Field;color:inherit;font-size:12.5px;}
+    .zrf-cc-select{padding:4px 8px;border-radius:6px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:Field;color:inherit;font-size:12.5px;}
+    .zrf-cc-toggle{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;user-select:none;}
+    .zrf-cc-list{flex:1 1 auto;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:6px 2px;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent);border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);}
+    .zrf-cc-row{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:7px;border:1px solid color-mix(in srgb,currentColor 12%,transparent);cursor:pointer;transition:background-color .12s ease,border-color .12s ease;}
+    .zrf-cc-row:hover{background:color-mix(in srgb,currentColor 4%,transparent);border-color:color-mix(in srgb,var(--color-accent,#245ac7) 30%,transparent);}
+    .zrf-cc-badge{flex:none;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;background:color-mix(in srgb,var(--color-accent,#245ac7) 14%,transparent);color:var(--color-accent,#245ac7);}
+    .zrf-cc-info{min-width:0;flex:1 1 auto;}
+    .zrf-cc-row-title{font-weight:600;line-height:1.4;}
+    .zrf-cc-row-meta{font-size:11.5px;opacity:.72;margin-top:2px;}
+    .zrf-cc-empty{text-align:center;padding:24px 12px;opacity:.7;}
+    .zrf-cc-status{font-size:12px;opacity:.82;min-height:16px;}
+    .zrf-cc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+    .zrf-cc-btn-group{display:flex;gap:6px;flex-wrap:wrap;}
+    .zrf-cc-btn{padding:5px 12px;border-radius:6px;border:1px solid color-mix(in srgb,currentColor 20%,transparent);background:color-mix(in srgb,currentColor 3%,transparent);color:inherit;font-size:12.5px;cursor:pointer;}
+    .zrf-cc-btn:hover:not(:disabled){background:color-mix(in srgb,currentColor 8%,transparent);}
+    .zrf-cc-btn.is-primary{border-color:var(--color-accent,#245ac7);background:var(--color-accent,#245ac7);color:#ffffff;font-weight:500;}
+    .zrf-cc-btn:disabled{opacity:.48;cursor:not-allowed;}
+  `;
+  doc.documentElement.append(style);
+}
 
 export function openCoCitationDialog(
   views: Views,
@@ -16,146 +52,129 @@ export function openCoCitationDialog(
 ): void {
   const doc = win.document;
   doc.getElementById(OVERLAY_ID)?.remove();
+  ensureDialogStyles(doc);
 
   const overlay = doc.createElement("div");
   overlay.id = OVERLAY_ID;
-  Object.assign(overlay.style, {
-    position: "fixed",
-    inset: "0",
-    zIndex: "99999",
-    background: "rgba(15, 23, 42, 0.45)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "20px",
-  });
-
   const dialog = doc.createElement("div");
+  dialog.className = "zrf-cc-dialog";
   dialog.setAttribute("role", "dialog");
   dialog.setAttribute("aria-modal", "true");
-  Object.assign(dialog.style, {
-    width: "min(760px, 92vw)",
-    maxHeight: "82vh",
-    display: "flex",
-    flexDirection: "column",
-    gap: "10px",
-    padding: "16px",
-    borderRadius: "10px",
-    background: "var(--material-background, light-dark(#ffffff, #1e1e1e))",
-    color: "var(--fill-primary, light-dark(#1f2328, #eeeeee))",
-    border: "1px solid color-mix(in srgb, currentColor 18%, transparent)",
-    boxShadow: "0 18px 48px rgba(0, 0, 0, 0.28)",
-    fontFamily: 'system-ui, "Microsoft YaHei UI", "Microsoft YaHei", sans-serif',
-    fontSize: "13px",
-  });
 
   const header = doc.createElement("div");
-  Object.assign(header.style, { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" });
+  header.className = "zrf-cc-head";
   const titleWrap = doc.createElement("div");
   const titleEl = doc.createElement("h2");
+  titleEl.className = "zrf-cc-title";
   titleEl.textContent = getString("cocite-title", { args: { papers: parents.length, count: entries.length } })
     || `Shared References (${entries.length})`;
-  Object.assign(titleEl.style, { margin: "0", fontSize: "16px", fontWeight: "600" });
   const subtitle = doc.createElement("p");
+  subtitle.className = "zrf-cc-sub";
   subtitle.textContent = getString("cocite-subtitle") || "Aggregated co-citation view across selected papers (not a single provider list).";
-  Object.assign(subtitle.style, { margin: "3px 0 0", fontSize: "12px", opacity: "0.72" });
   titleWrap.append(titleEl, subtitle);
-
   const closeBtn = doc.createElement("button");
   closeBtn.type = "button";
+  closeBtn.className = "zrf-cc-close";
   closeBtn.textContent = "×";
-  Object.assign(closeBtn.style, {
-    width: "28px", height: "28px", borderRadius: "6px", border: "1px solid color-mix(in srgb, currentColor 20%, transparent)",
-    background: "transparent", color: "inherit", fontSize: "16px", cursor: "pointer",
-  });
   header.append(titleWrap, closeBtn);
 
-  const statusLine = doc.createElement("div");
-  statusLine.setAttribute("role", "status");
-  Object.assign(statusLine.style, { fontSize: "12px", opacity: "0.8", minHeight: "16px" });
-
-  const selected = new Set<SharedReferenceEntry>(entries.filter((e) => !e.reference._item));
-  const checkboxes: HTMLInputElement[] = [];
+  const controls = doc.createElement("div");
+  controls.className = "zrf-cc-controls";
+  const search = doc.createElement("input");
+  search.type = "search";
+  search.className = "zrf-cc-search";
+  search.placeholder = getString("relatedbox-search-placeholder") || "Search";
+  const minSelect = doc.createElement("select");
+  minSelect.className = "zrf-cc-select";
+  const maxShared = Math.max(2, ...entries.map((e) => e.citedByCount));
+  for (let n = 2; n <= Math.min(maxShared, 6); n++) {
+    const opt = doc.createElement("option");
+    opt.value = String(n);
+    opt.textContent = `≥ ${n} / ${parents.length}`;
+    minSelect.append(opt);
+  }
+  const onlyMissingWrap = doc.createElement("label");
+  onlyMissingWrap.className = "zrf-cc-toggle";
+  const onlyMissing = doc.createElement("input");
+  onlyMissing.type = "checkbox";
+  const onlyMissingText = doc.createElement("span");
+  onlyMissingText.textContent = getString("toolbar-filter-unimported") || "Not in library";
+  onlyMissingWrap.append(onlyMissing, onlyMissingText);
+  controls.append(search, minSelect, onlyMissingWrap);
 
   const list = doc.createElement("div");
-  Object.assign(list.style, {
-    flex: "1 1 auto",
-    overflowY: "auto",
-    display: "flex",
-    flexDirection: "column",
-    gap: "6px",
-    padding: "4px 2px",
-    borderTop: "1px solid color-mix(in srgb, currentColor 12%, transparent)",
-    borderBottom: "1px solid color-mix(in srgb, currentColor 12%, transparent)",
-  });
+  list.className = "zrf-cc-list";
+  const statusLine = doc.createElement("div");
+  statusLine.className = "zrf-cc-status";
+  statusLine.setAttribute("role", "status");
 
-  if (!entries.length) {
-    const empty = doc.createElement("p");
-    empty.textContent = getString("cocite-empty") || "No shared references found across the selected papers.";
-    Object.assign(empty.style, { textAlign: "center", padding: "24px 12px", opacity: "0.7" });
-    list.append(empty);
-  } else {
-    for (const entry of entries) {
+  const selected = new Set<SharedReferenceEntry>(entries.filter((e) => !e.reference._item));
+
+  const renderRows = () => {
+    list.replaceChildren();
+    const q = search.value.trim().toLowerCase();
+    const minN = Number(minSelect.value || 2);
+    const hideLib = onlyMissing.checked;
+    const filtered = entries.filter((e) => {
+      if (e.citedByCount < minN) return false;
+      if (hideLib && e.reference._item) return false;
+      if (!q) return true;
+      const hay = [e.reference.title, ...(e.reference.authors || []), e.reference.year, e.reference.publicationVenue, e.reference.identifiers?.DOI].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+    if (!filtered.length) {
+      const empty = doc.createElement("p");
+      empty.className = "zrf-cc-empty";
+      empty.textContent = getString("cocite-empty") || "No shared references found.";
+      list.append(empty);
+      return;
+    }
+    for (const entry of filtered) {
       const row = doc.createElement("label");
-      Object.assign(row.style, {
-        display: "flex", alignItems: "flex-start", gap: "8px", padding: "7px 8px",
-        borderRadius: "7px", border: "1px solid color-mix(in srgb, currentColor 12%, transparent)",
-        cursor: "pointer",
-      });
+      row.className = "zrf-cc-row";
       const cb = doc.createElement("input");
       cb.type = "checkbox";
       cb.checked = selected.has(entry);
-      cb.addEventListener("change", () => {
-        if (cb.checked) selected.add(entry);
-        else selected.delete(entry);
-      });
-      checkboxes.push(cb);
-
+      cb.addEventListener("change", () => { if (cb.checked) selected.add(entry); else selected.delete(entry); });
       const badge = doc.createElement("span");
+      badge.className = "zrf-cc-badge";
       badge.textContent = `${entry.citedByCount}/${parents.length}`;
       badge.title = entry.citedByTitles.join("\n");
-      Object.assign(badge.style, {
-        flex: "none", padding: "1px 6px", borderRadius: "999px", fontSize: "11px", fontWeight: "600",
-        background: "color-mix(in srgb, var(--color-accent, #245ac7) 14%, transparent)",
-        color: "var(--color-accent, #245ac7)",
-      });
-
       const info = doc.createElement("div");
-      Object.assign(info.style, { minWidth: "0", flex: "1 1 auto" });
+      info.className = "zrf-cc-info";
       const t = doc.createElement("div");
+      t.className = "zrf-cc-row-title";
       t.textContent = entry.reference.title || entry.reference.text || "Untitled";
-      Object.assign(t.style, { fontWeight: "600", lineHeight: "1.4" });
       const meta = doc.createElement("div");
+      meta.className = "zrf-cc-row-meta";
       meta.textContent = [
         (entry.reference.authors || []).slice(0, 3).join(", "),
         entry.reference.year,
         entry.reference.publicationVenue,
         entry.reference.identifiers?.DOI ? `DOI: ${entry.reference.identifiers.DOI}` : "",
       ].filter(Boolean).join(" · ");
-      Object.assign(meta.style, { fontSize: "11.5px", opacity: "0.7", marginTop: "2px" });
       info.append(t, meta);
       row.append(cb, badge, info);
       list.append(row);
     }
-  }
+  };
+  search.addEventListener("input", renderRows);
+  minSelect.addEventListener("change", renderRows);
+  onlyMissing.addEventListener("change", renderRows);
+  renderRows();
 
   const footer = doc.createElement("div");
-  Object.assign(footer.style, { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" });
+  footer.className = "zrf-cc-foot";
   const leftBtns = doc.createElement("div");
-  Object.assign(leftBtns.style, { display: "flex", gap: "6px", flexWrap: "wrap" });
+  leftBtns.className = "zrf-cc-btn-group";
   const rightBtns = doc.createElement("div");
-  Object.assign(rightBtns.style, { display: "flex", gap: "6px", flexWrap: "wrap" });
+  rightBtns.className = "zrf-cc-btn-group";
 
-  const makeBtn = (label: string, onClick: () => void, accent = false) => {
+  const makeBtn = (label: string, onClick: () => void, primary = false) => {
     const b = doc.createElement("button");
     b.type = "button";
+    b.className = primary ? "zrf-cc-btn is-primary" : "zrf-cc-btn";
     b.textContent = label;
-    Object.assign(b.style, {
-      padding: "5px 11px", borderRadius: "5px", cursor: "pointer", fontSize: "12.5px",
-      border: accent ? "1px solid var(--color-accent, #245ac7)" : "1px solid color-mix(in srgb, currentColor 20%, transparent)",
-      background: accent ? "var(--color-accent, #245ac7)" : "transparent",
-      color: accent ? "#ffffff" : "inherit",
-    });
     b.addEventListener("click", onClick);
     return b;
   };
@@ -198,10 +217,7 @@ export function openCoCitationDialog(
   }, true);
   importBtn.disabled = !entries.length;
 
-  const dispose = () => {
-    win.removeEventListener("keydown", onKey);
-    overlay.remove();
-  };
+  const dispose = () => { win.removeEventListener("keydown", onKey); overlay.remove(); };
   const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") dispose(); };
   win.addEventListener("keydown", onKey);
   closeBtn.addEventListener("click", dispose);
@@ -209,7 +225,7 @@ export function openCoCitationDialog(
 
   rightBtns.append(makeBtn(getString("relatedbox-cancel-label") || "Close", dispose), importBtn);
   footer.append(leftBtns, rightBtns);
-  dialog.append(header, list, statusLine, footer);
+  dialog.append(header, controls, list, statusLine, footer);
   overlay.append(dialog);
   doc.documentElement.append(overlay);
 }

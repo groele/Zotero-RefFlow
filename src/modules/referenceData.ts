@@ -16,6 +16,10 @@ export function referenceData(value: ItemBaseInfo): ItemBaseInfo {
   if (!Number.isSafeInteger(result.number) || result.number! < 1) delete result.number;
   if (!Number.isSafeInteger(result.page) || result.page! < 1) delete result.page;
   if (!Number.isSafeInteger(result.mentionCount) || result.mentionCount! < 1) delete result.mentionCount;
+  if (Array.isArray(result.mentionPages)) {
+    const pages = result.mentionPages.filter((p) => Number.isSafeInteger(p) && p >= 1).slice(0, 30);
+    if (pages.length) result.mentionPages = pages; else delete result.mentionPages;
+  } else delete result.mentionPages;
   if (typeof result.x !== "number" || !Number.isFinite(result.x)) delete result.x;
   if (typeof result.y !== "number" || !Number.isFinite(result.y)) delete result.y;
   if (result.sources) result.sources = Array.isArray(result.sources) ? result.sources.filter(source => typeof source === "string") : [];

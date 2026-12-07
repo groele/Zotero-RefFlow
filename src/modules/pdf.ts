@@ -3,7 +3,7 @@ import { getString } from "../utils/locale";
 import Utils from "./utils";
 import { extractReferencesFromLines, isBibliographyHeading, type ReferenceTextLine } from "./referenceExtractor";
 import { structuredPageToLines } from "./structuredPDF";
-import { countInTextMentions } from "./readerNavigation";
+import { collectInTextMentions } from "./readerNavigation";
 
 export interface PDFExtractionOptions {
   signal?: AbortSignal;
@@ -35,13 +35,14 @@ export default class PDF {
     try {
       const lines = await this.readReferenceLines(reader, fromCurrentPage, options, stats);
       const extracted = extractReferencesFromLines(lines);
-      const mentionCounts = countInTextMentions(lines, extracted);
+      const parsedList = extracted.map((ref) => this.utils.refText2Info(ref.text));
+      const mentions = collectInTextMentions(lines, extracted, parsedList);
       const references: ItemInfo[] = [];
       for (let index = 0; index < extracted.length; index++) {
         if (options.signal?.aborted) throw this.error("AbortError", "Reference extraction cancelled");
         const ref = extracted[index];
-        const parsed = this.utils.refText2Info(ref.text);
-        const mentionCount = mentionCounts.get(index);
+        const parsed = parsedList[index];
+        const mention = mentions.get(index);
         references.push({
           text: ref.text,
           ...parsed,
@@ -51,7 +52,8 @@ export default class PDF {
           page: ref.page,
           y: ref.y,
           x: ref.x,
-          ...(mentionCount ? { mentionCount } : {})
+          ...(mention?.count ? { mentionCount: mention.count } : {}),
+          ...(mention?.pages?.length ? { mentionPages: mention.pages } : {})
         } as ItemInfo);
         if (index % 25 === 24) await Zotero.Promise.delay(0);
       }

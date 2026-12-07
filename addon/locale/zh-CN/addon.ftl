@@ -242,3 +242,10 @@ multi-prefetch-done = 已完成预取：{ $loaded } / { $total } 篇成功，{ $
 multi-cocite-title = Zotero RefFlow 分析共同参考文献
 multi-menu-prefetch = 批量预取参考文献缓存
 multi-menu-cocite = 发现共同参考文献（共引交集）
+
+toolbar-sort-mentions = 排序:文中频次
+toolbar-sort-unimported = 排序:未入库
+cards-sort-mentions = 排序：文中引用频次
+cards-sort-unimported = 排序：未入库优先
+cards-mentions-jump-tip = 点击循环跳转至正文引用页（第 { $pages } 页）
+tip-translate-unavailable = 未检测到已安装的翻译插件 (PDF Translate) 或翻译失败

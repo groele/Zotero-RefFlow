@@ -147,7 +147,12 @@ export class ReferenceToolbar {
     }
 
     const sort = this.host.getSortBy();
-    const sortKey = sort === "Recency" ? "toolbar-sort-recency" : sort === "Cited Count" ? "toolbar-sort-cited" : "toolbar-sort-original";
+    const sortKey =
+      sort === "Recency" ? "toolbar-sort-recency"
+      : sort === "Cited Count" ? "toolbar-sort-cited"
+      : sort === "Mentions" ? "toolbar-sort-mentions"
+      : sort === "Unimported" ? "toolbar-sort-unimported"
+      : "toolbar-sort-original";
     this.sortBtn.textContent = getString(sortKey) || sort;
     this.sortBtn.title = getString("toolbar-sort-tooltip") || "Switch sort order";
 

@@ -242,3 +242,10 @@ multi-prefetch-done = Prefetch complete: { $loaded } / { $total } loaded, { $fai
 multi-cocite-title = Zotero RefFlow Shared References
 multi-menu-prefetch = Batch Prefetch Reference Cache
 multi-menu-cocite = Find Shared References (Co-Citations)
+
+toolbar-sort-mentions = Sort: Mentions
+toolbar-sort-unimported = Sort: Missing
+cards-sort-mentions = Sort: In-text mentions
+cards-sort-unimported = Sort: Not in library first
+cards-mentions-jump-tip = Click to cycle in-text mention pages (p. { $pages })
+tip-translate-unavailable = PDF Translate plugin not detected or translation failed

@@ -54,6 +54,8 @@ declare type ItemBaseInfo = {
   _item?: _ZoteroItem;
   _itemID?: number;
   number?: number;
+  mentionCount?: number;
+  mentionPages?: number[];
   sources?: string[];
   confidence?: number;
   isOA?: boolean;

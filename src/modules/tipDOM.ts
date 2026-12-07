@@ -1,4 +1,5 @@
 import { config } from "../../package.json";
+import { getString } from "../utils/locale";
 import Utils from "./utils";
 
 export interface TipTag {
@@ -44,7 +45,7 @@ export class TipDOM {
         if (!translatedText) {
           if (typeof ztoolkit !== "undefined" && ztoolkit.ProgressWindow) {
             (new ztoolkit.ProgressWindow("Translate"))
-              .createLine({ text: "未检测到已安装的翻译插件 (PDF Translate) 或翻译失败", type: "fail" })
+              .createLine({ text: getString("tip-translate-unavailable") || "PDF Translate plugin not detected or translation failed", type: "fail" })
               .show();
           }
           return;
@@ -89,10 +90,13 @@ export class TipDOM {
             classList: ["title"],
             styles: {
               display: "block",
-              fontWeight: "bold",
-              marginBottom: ".25em",
-              fontSize: "1.2em",
-              color: (Zotero.Prefs.get(`${config.addonRef}.tipTitleColor`) as string) || "var(--material-text-color, #1e293b)"
+              fontWeight: "600",
+              marginBottom: "6px",
+              fontSize: "1.1em",
+              lineHeight: "1.45",
+              color: Zotero.Prefs.get(`${config.addonRef}.tipUseNativeTheme`) !== false
+                ? "var(--color-accent, light-dark(#245ac7, #7aa7ff))"
+                : ((Zotero.Prefs.get(`${config.addonRef}.tipTitleColor`) as string) || "var(--fill-primary, #1e293b)")
             },
             directAttributes: {
               innerText: title
@@ -115,15 +119,19 @@ export class TipDOM {
               return tagList.map(tag => ({
                 tag: "span",
                 directAttributes: {
-                  innerText: tag.text
+                  innerText: tag.text,
+                  ...(tag.tip ? { title: tag.tip } : {})
                 },
                 styles: {
-                  backgroundColor: tag.color,
-                  borderRadius: "10px",
-                  margin: "0.5em 1em 0.5em 0px",
+                  backgroundColor: `color-mix(in srgb, ${tag.color} 15%, transparent)`,
+                  border: `1px solid color-mix(in srgb, ${tag.color} 38%, transparent)`,
+                  borderRadius: "999px",
+                  margin: "3px 6px 3px 0",
                   display: "inline-block",
-                  padding: "0 8px",
-                  color: "white",
+                  padding: "1px 8px",
+                  fontSize: "11.5px",
+                  fontWeight: "500",
+                  color: "var(--fill-primary, light-dark(#1f2328, #eeeeee))",
                   cursor: "pointer",
                   userSelect: "none"
                 },
@@ -132,34 +140,13 @@ export class TipDOM {
                     type: "click",
                     listener: () => {
                       if (tag.url) {
-                        (new ztoolkit.ProgressWindow("Launching URL"))
-                          .createLine({ text: tag.url, type: "default" })
-                          .show();
                         Zotero.launchURL(tag.url);
                       } else if (tag.item) {
                         onClear();
-                        Zotero.ProgressWindowSet.closeAll();
                         (utils as any).selectItemInLibrary(tag.item, win);
                       } else {
                         utils.copyText(tag.text);
                       }
-                    }
-                  },
-                  {
-                    type: "mouseenter",
-                    listener: () => {
-                      if (!tag.tip) return;
-                      Zotero.ProgressWindowSet.closeAll();
-                      (new ztoolkit.ProgressWindow("Reference", { closeTime: -1 }))
-                        .createLine({ text: tag.tip, type: "default" })
-                        .show();
-                    }
-                  },
-                  {
-                    type: "mouseleave",
-                    listener: () => {
-                      if (!tag.tip) return;
-                      Zotero.ProgressWindowSet.closeAll();
                     }
                   }
                 ]

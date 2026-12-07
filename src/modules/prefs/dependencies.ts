@@ -32,6 +32,8 @@ export const RESETTABLE_PREFS: ReadonlyArray<readonly [string, boolean | number 
   ["showFilterBar", true],
   ["showCardOABadge", true],
   ["showCardQuickCopy", true],
+  ["cardDensity", "standard"],
+  ["tipUseNativeTheme", true],
   ["import.createSubCollection", true],
   ["import.createManifestNote", true],
   ["import.resolveMissingDOI", true],
@@ -48,6 +50,7 @@ export const RESETTABLE_PREFS: ReadonlyArray<readonly [string, boolean | number 
 
 const TIP_CHILD_IDS = [
   "show-tip-after-millisecond",
+  "tip-native-theme",
   "ctrl-click-translate",
   "tip-background-color-picker",
   "tip-background-color",
@@ -57,6 +60,13 @@ const TIP_CHILD_IDS = [
   "remove-tip-after-millisecond",
 ];
 
+const TIP_CUSTOM_COLOR_IDS = [
+  "tip-background-color-picker",
+  "tip-background-color",
+  "tip-title-color-picker",
+  "tip-title-color",
+];
+
 const MIRRORED_CHECKBOXES: ReadonlyArray<readonly [string, string]> = [
   ["overview-auto-refresh", "autoRefresh"],
   ["auto-refresh", "autoRefresh"],
@@ -64,6 +74,7 @@ const MIRRORED_CHECKBOXES: ReadonlyArray<readonly [string, string]> = [
   ["cacheEnabled", "cacheEnabled"],
   ["overview-is-show-tip", "isShowTip"],
   ["is-show-tip", "isShowTip"],
+  ["tip-native-theme", "tipUseNativeTheme"],
   ["overview-graph-enable", "graphView.enable"],
   ["graph-view-enable", "graphView.enable"],
   ["save-pdf-references", "savePDFReferences"],
@@ -157,7 +168,11 @@ export function bindPreferenceDependencies(
     setContainerDisabled(root, "zrf-sub-graph", !graphOn);
 
     const tipOn = Zotero.Prefs.get(key("isShowTip")) !== false;
+    const tipNative = Zotero.Prefs.get(key("tipUseNativeTheme")) === true;
     for (const id of TIP_CHILD_IDS) setControlDisabled(byId(id), !tipOn);
+    if (tipOn && tipNative) {
+      for (const id of TIP_CUSTOM_COLOR_IDS) setControlDisabled(byId(id), true);
+    }
     setContainerDisabled(root, "zrf-sub-tip", !tipOn);
     setBannerVisible(root, "zrf-off-tip", !tipOn);
   };
@@ -263,6 +278,7 @@ export function bindPreferenceDependencies(
     "saveAPIReferences",
     "autoRefresh",
     "isShowTip",
+    "tipUseNativeTheme",
     "graphView.enable",
     ...cacheInputs.map((el) => el.dataset.cacheDuration!),
     ...capacityInputs.map((el) => el.dataset.cacheCapacity!),

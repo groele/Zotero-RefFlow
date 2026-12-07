@@ -182,9 +182,15 @@ export function openReferenceCardMenu(ctx: ReferenceCardMenuContext, event?: Mou
   }
 
   target = submenu("cards-menu-sort");
-  for (const sort of ["Original", "Recency", "Cited Count"]) {
+  for (const [sort, l10n] of [
+    ["Original", "cards-sort-original"],
+    ["Recency", "cards-sort-recency"],
+    ["Cited Count", "cards-sort-cited"],
+    ["Mentions", "cards-sort-mentions"],
+    ["Unimported", "cards-sort-unimported"],
+  ] as const) {
     add(
-      sort === "Original" ? "cards-sort-original" : sort === "Recency" ? "cards-sort-recency" : "cards-sort-cited",
+      l10n,
       async () => {
         if (!samePanel()) return;
         Zotero.Prefs.set(`${config.addonRef}.sortBy`, sort);

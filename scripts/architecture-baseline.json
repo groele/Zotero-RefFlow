@@ -3,9 +3,17 @@
   "maxSourceLines": 360,
   "capturedAt": "2026-11-06",
   "debtCleared": true,
-  "note": "RefFlow source architecture fully compliant with §5.9. All 99 source files in src/ strictly <= 360 lines. Historical debt cleared; baseline freeze table is now empty.",
-  "lastReleasedVersion": "17.1.0",
+  "note": "RefFlow source architecture fully compliant with §5.9. All 101 source files in src/ strictly <= 360 lines. Historical debt cleared; baseline freeze table is now empty.",
+  "lastReleasedVersion": "17.2.0",
   "splitHistory": [
+    {
+      "version": "17.2.0",
+      "date": "2026-12-07",
+      "resolved": [
+        "UI/UX: Elevated Zotero 10 native aesthetics with smart card title deduplication, 3 density modes (compact/standard/detailed), native light/dark hover tooltips, theme-adaptive graph styles, and searchable co-citation dialog with threshold filters",
+        "Performance & Reading: Added LibraryMatchIndex.warmLibrary bulk SQLite pre-indexing, structured search predicates (year:/cited:/oa:/inlib:/author:), Mentions/Unimported sort modes, and Author-Year in-text mention extraction with cyclable PDF page jumps"
+      ]
+    },
     {
       "version": "17.1.0",
       "date": "2026-12-07",

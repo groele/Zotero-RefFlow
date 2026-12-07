@@ -15,6 +15,7 @@ import { createReferenceCardRow, type CardRowContext } from "./referenceCardRow"
 import { remountVirtualWindow, measureAverageRowHeight } from "./referenceCardsVirtual";
 import { ReferenceToolbar } from "./referenceToolbar";
 import { formatReferences } from "./referenceExport";
+import { matchesReferenceQuery, parseReferenceQuery } from "./referenceSearch";
 
 /** Compact reference cards and selection behavior aligned with the supplied XPI. */
 export default class ReferenceCards {
@@ -60,9 +61,8 @@ export default class ReferenceCards {
       setFilterMode: (mode) => { this.filterMode = mode; this.filter(); this.toolbar.sync(); },
       getSortBy: () => String(Zotero.Prefs.get(`${config.addonRef}.sortBy`) || "Original"),
       cycleSortBy: async () => {
-        const order = ["Original", "Recency", "Cited Count"];
-        const cur = String(Zotero.Prefs.get(`${config.addonRef}.sortBy`) || "Original");
-        const next = order[(order.indexOf(cur) + 1) % order.length];
+        const order = ["Original", "Recency", "Cited Count", "Mentions", "Unimported"];
+        const next = order[(order.indexOf(String(Zotero.Prefs.get(`${config.addonRef}.sortBy`) || "Original")) + 1) % order.length];
         Zotero.Prefs.set(`${config.addonRef}.sortBy`, next);
         await this.views.sortReferences(this.body);
         this.toolbar.sync();
@@ -74,18 +74,14 @@ export default class ReferenceCards {
       importUnimported: async () => {
         const missing = this.refs.filter((r) => !r._item);
         if (!missing.length) return;
-        this.selected.clear();
-        for (const r of missing) this.selected.add(r);
-        this.updateSelection();
+        this.selected.clear(); missing.forEach((r) => this.selected.add(r)); this.updateSelection();
         await this.runSettingsAction("import-selected");
       },
       importSelected: async () => { await this.runSettingsAction("import-selected"); },
-      copyExport: (fmt) => {
-        const target = this.selected.size ? [...this.selected] : this.filtered();
-        if (target.length) this.views.utils.copyText(formatReferences(target, fmt), false);
-      },
+      copyExport: (fmt) => { const t = this.selected.size ? [...this.selected] : this.filtered(); if (t.length) this.views.utils.copyText(formatReferences(t, fmt), false); },
     });
-    if (this.toolbar.root) search.after?.(this.toolbar.root);
+    const searchAnchor = search.closest?.(".refflow-search-wrap") || search;
+    if (this.toolbar.root) searchAnchor.after?.(this.toolbar.root);
     const onInput = () => { globalThis.clearTimeout(this.searchTimer); this.searchTimer = globalThis.setTimeout(() => this.filter(), 80); };
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); globalThis.clearTimeout(this.searchTimer); search.value = ""; this.filter(); } };
     const onContextMenu = (event: MouseEvent) => { event.preventDefault(); this.menu(event); };
@@ -164,14 +160,17 @@ export default class ReferenceCards {
     if (this.filterMode === "imported" && !ref._item) return false;
     if (this.filterMode === "oa" && !ref.isOA && !ref.oaUrl) return false;
     if (this.filterMode === "retracted" && !ref.retraction?.isRetracted) return false;
-    const query = this.search.value.trim().toLocaleLowerCase();
+    const query = this.search.value.trim();
     if (!query) return true;
-    let hay = this.searchIndex.get(ref);
-    if (hay === undefined) {
-      hay = [ref.text, ref.title, ...(ref.authors || []), ref.year, ref.publicationVenue, ref.identifiers?.DOI].join(" ").toLocaleLowerCase();
-      this.searchIndex.set(ref, hay);
-    }
-    return query.split(/\s+/).filter(Boolean).every(token => hay!.includes(token));
+    const parsed = parseReferenceQuery(query);
+    return matchesReferenceQuery(ref, parsed, (item) => {
+      let hay = this.searchIndex.get(item);
+      if (hay === undefined) {
+        hay = [item.text, item.title, ...(item.authors || []), item.year, item.publicationVenue, item.identifiers?.DOI].join(" ").toLocaleLowerCase();
+        this.searchIndex.set(item, hay);
+      }
+      return hay;
+    });
   }
   private filtered() { return this.refs.filter(ref => this.matches(ref)); }
   private subset(): ItemBaseInfo[] { return this.selected.size ? [...this.selected] : this.filtered(); }
@@ -233,6 +232,10 @@ export default class ReferenceCards {
   async render(refs: ItemBaseInfo[], current: () => boolean) {
     if (this.disposed) return;
     const parent = this.parent();
+    if (parent?.libraryID && typeof this.views.utils.warmLibraryIndex === "function") {
+      void this.views.utils.warmLibraryIndex(parent.libraryID);
+    }
+    if (this.grid.dataset) this.grid.dataset.density = String(Zotero.Prefs.get(`${config.addonRef}.cardDensity`) || "standard");
     if (parent?.id && !this.migratedParents.has(parent.id) && String(parent.getField("extra") || "").includes("refnexus_record_")) {
       try { await BatchImporter.migrateLegacy(parent); this.migratedParents.add(parent.id); } catch (error) { ztoolkit.log("Batch journal migration failed", error); new ztoolkit.ProgressWindow(getString("cards-batch-storage-error")).createLine({ text: getString("cards-batch-storage-preserved"), type: "fail" }).show(); }
       if (this.disposed || !current()) return;

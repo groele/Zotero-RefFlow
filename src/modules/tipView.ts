@@ -88,13 +88,18 @@ export class TipView {
           maxHeight: "calc(100vh - 40px)",
           overflowY: "auto",
           zIndex: "999",
-          padding: "1em",
-          backgroundColor: (Zotero.Prefs.get(`${config.addonRef}.tipBackgroundColor`) as string) || "var(--material-background, #ffffff)",
+          padding: "12px 14px",
+          backgroundColor: Zotero.Prefs.get(`${config.addonRef}.tipUseNativeTheme`) !== false
+            ? "var(--material-background, light-dark(#ffffff, #23262b))"
+            : ((Zotero.Prefs.get(`${config.addonRef}.tipBackgroundColor`) as string) || "var(--material-background, #ffffff)"),
+          color: "var(--fill-primary, light-dark(#1f2328, #eeeeee))",
+          border: "1px solid var(--material-border, color-mix(in srgb, currentColor 18%, transparent))",
           opacity: "0",
-          transition: `opacity ${shadeMillisecond / 1000}s linear`,
+          transition: `opacity ${shadeMillisecond / 1000}s ease`,
           "-moz-user-select": "text",
-          boxShadow: "0 4px 24px rgb(0 0 0 / 20%)",
-          borderRadius: "8px",
+          boxShadow: "0 8px 28px rgba(0, 0, 0, 0.22)",
+          borderRadius: "9px",
+          fontFamily: 'system-ui, "Microsoft YaHei UI", "Microsoft YaHei", sans-serif',
         } as any,
         listeners: [
           {

@@ -118,6 +118,8 @@
                 <menuitem value="Original" data-l10n-id="sort-original"></menuitem>
                 <menuitem value="Recency" data-l10n-id="sort-recency"></menuitem>
                 <menuitem value="Cited Count" data-l10n-id="sort-cited"></menuitem>
+                <menuitem value="Mentions" data-l10n-id="sort-mentions"></menuitem>
+                <menuitem value="Unimported" data-l10n-id="sort-unimported"></menuitem>
               </menupopup>
             </menulist>
           </html:div>
@@ -137,6 +139,19 @@
               <html:output id="__addonRef__-not-in-library-opacity-val" class="zrf-mono-pill" data-l10n-id="range-percent" data-l10n-args='{"percent": 100}'></html:output>
             </html:div>
           </html:div>
+        </html:div>
+        <html:div class="zrf-item-group">
+          <html:div class="zrf-inline-field">
+            <html:label for="__addonRef__-card-density" data-l10n-id="pref-card-density"></html:label>
+            <menulist native="true" id="__addonRef__-card-density" preference="extensions.zotero.__addonRef__.cardDensity">
+              <menupopup>
+                <menuitem value="compact" data-l10n-id="density-compact"></menuitem>
+                <menuitem value="standard" data-l10n-id="density-standard"></menuitem>
+                <menuitem value="detailed" data-l10n-id="density-detailed"></menuitem>
+              </menupopup>
+            </menulist>
+          </html:div>
+          <html:p class="zrf-field-hint" data-l10n-id="desc-card-density"></html:p>
         </html:div>
         <html:div class="zrf-item-group">
           <checkbox native="true" id="__addonRef__-show-filter-bar" data-l10n-id="pref-show-filter-bar" preference="extensions.zotero.__addonRef__.showFilterBar" />
@@ -161,6 +176,7 @@
             <html:span data-l10n-id="isShowTip-end"></html:span>
           </html:div>
           <html:div id="zrf-sub-tip" class="zrf-sub-stack">
+            <checkbox native="true" id="__addonRef__-tip-native-theme" data-l10n-id="pref-tip-native-theme" preference="extensions.zotero.__addonRef__.tipUseNativeTheme" />
             <checkbox native="true" id="__addonRef__-ctrl-click-translate" data-l10n-id="ctrlClickTranslate" preference="extensions.zotero.__addonRef__.ctrlClickTranslate" />
             <html:div class="zrf-field-grid-2">
               <html:div class="zrf-field-card">

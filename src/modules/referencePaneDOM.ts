@@ -226,11 +226,28 @@ export function registerReferenceItemPane(views: Views): string | undefined {
       const summary = body.ownerDocument.createElement("summary");
       summary.textContent = getString("cards-source-details");
       sourceDetails.append(summary, controls);
+      const searchWrap = body.ownerDocument.createElement("div");
+      searchWrap.className = "refflow-search-wrap";
       const search = body.ownerDocument.createElement("input");
       search.type = "search";
       search.className = "refflow-card-search";
       search.placeholder = getString("relatedbox-search-placeholder");
       search.setAttribute("aria-label", search.placeholder);
+      const clearBtn = body.ownerDocument.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = "refflow-search-clear";
+      clearBtn.textContent = "×";
+      clearBtn.hidden = true;
+      clearBtn.title = getString("toolbar-clear-selection") || "Clear";
+      const syncClear = () => { clearBtn.hidden = !search.value; };
+      search.addEventListener("input", syncClear);
+      clearBtn.addEventListener("click", () => {
+        search.value = "";
+        syncClear();
+        search.dispatchEvent(new (body.ownerDocument.defaultView as any).Event("input", { bubbles: true }));
+        search.focus();
+      });
+      searchWrap.append(search, clearBtn);
 
       const grid = body.ownerDocument.createElement("div");
       grid.id = "related-grid";
@@ -238,7 +255,7 @@ export function registerReferenceItemPane(views: Views): string | undefined {
       grid.style.overflowY = "auto";
       grid.style.display = "flex";
       grid.style.flexDirection = "column";
-      body.append(search, sourceDetails, grid);
+      body.append(searchWrap, sourceDetails, grid);
       (body as any)._cards?.dispose();
       (body as any)._cards = new ReferenceCards(views, body, grid, search, getString("cards-list-name"));
       (body as any)._setL10nArgs = setL10nArgs;

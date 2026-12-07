@@ -228,7 +228,7 @@ test("menu command catches a synchronous action failure instead of leaking an ev
   try { cards.menu();const root=created.find(node=>node["data-refflow-menu"]==="references");root.dispatch("popuphidden",created.find(node=>node!==root));assert.equal(root.removed,undefined);assert.equal(cards.menus.has(root),true);const copy=entries.find(entry=>String(entry.label).endsWith("cards-copy-text"));copy.dispatch("command");await tick();
     assert.match(label.textContent, /clipboard failed synchronously/);assert.equal(logged.length, 1);
     const checks = entries.filter(entry => entry.type === "checkbox");
-    assert.equal(checks.length, 8);assert.equal(checks.filter(entry => entry.checked).length, 1);
+    assert.equal(checks.length, 10);assert.equal(checks.filter(entry => entry.checked).length, 1);
     assert.equal(checks.every(entry => typeof entry.checked === "boolean"), true);
     copy.dispatch("command");cards.disposed = true;await tick();assert.equal(logged.length, 1);
     root.dispatch("popuphidden");assert.equal(root.removed,true);assert.equal(cards.menus.has(root),false);

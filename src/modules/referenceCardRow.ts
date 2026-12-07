@@ -7,6 +7,7 @@ import { JournalCommitPendingError, JournalUnavailableError } from "./batchJourn
 import { importFailureText, importErrorText, importSummaryText } from "./importErrors";
 import { navigateToPdfReference } from "./readerNavigation";
 import type BatchResults from "./batchResults";
+import { appendCardMetadataBadges, shouldShowRawCitationText } from "./referenceCardBadges";
 
 export interface CardRowContext {
   views: Views;
@@ -94,10 +95,13 @@ export function createReferenceCardRow(
   content.className = "reference-description";
   const heading = doc.createElement("div");
   heading.className = "reference-heading";
+  const density = String(Zotero.Prefs.get(`${config.addonRef}.cardDensity`) || "standard");
+  const showRawText = shouldShowRawCitationText(ref, density);
   const text = doc.createElement("span");
   text.className = "reference-text";
-  text.textContent = ref.text || ref.title || "";
+  text.textContent = showRawText ? (ref.text || "") : "";
   text.title = text.textContent || "";
+  text.hidden = !showRawText;
   const title = doc.createElement("strong");
   title.className = "reference-title";
   title.textContent = ref.title || ref.text || "";
@@ -112,15 +116,11 @@ export function createReferenceCardRow(
   clamp(title);
   const about = doc.createElement("span");
   about.className = "reference-about";
-  const mentions = ref.mentionCount
-    ? getString("cards-mentions-badge", { args: { count: ref.mentionCount } })
-    : "";
   about.textContent = [
     (ref.authors || []).slice(0, 3).join(" / "),
     ref.year,
     ref.publicationVenue,
     (ref as any).citationCount !== undefined ? `${getString("cards-cited")} ${(ref as any).citationCount}` : "",
-    mentions,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -129,35 +129,7 @@ export function createReferenceCardRow(
   const metadata = doc.createElement("div");
   metadata.className = "reference-metadata";
   metadata.append(about);
-  if ((ref.isOA || ref.oaUrl) && Zotero.Prefs.get(`${config.addonRef}.showCardOABadge`) !== false) {
-    const oa = doc.createElement("button");
-    oa.type = "button";
-    oa.className = "reference-oa-badge";
-    oa.textContent = "OA";
-    oa.title = ref.oaUrl ? getString("cards-open-oa") || ref.oaUrl : getString("cards-oa-available") || "Open Access";
-    oa.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      const target = ref.oaUrl || ref.url;
-      if (target && /^https?:\/\//i.test(target)) Zotero.launchURL(target);
-    });
-    metadata.append(oa);
-  }
-  if (ref.identifiers?.DOI && Zotero.Prefs.get(`${config.addonRef}.showCardQuickCopy`) !== false) {
-    const copyDoi = doc.createElement("button");
-    copyDoi.type = "button";
-    copyDoi.className = "reference-copy-doi";
-    copyDoi.textContent = "DOI";
-    copyDoi.title = getString("cards-copy-doi") || "Copy DOI";
-    copyDoi.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      const doi = ((row as any).reference as ItemBaseInfo)?.identifiers?.DOI;
-      if (!doi) return;
-      ctx.views.utils.copyText(doi, false);
-      copyDoi.textContent = "✓";
-      globalThis.setTimeout(() => { if (copyDoi.isConnected) copyDoi.textContent = "DOI"; }, 900);
-    });
-    metadata.append(copyDoi);
-  }
+  appendCardMetadataBadges(doc, metadata, row, ref, ctx.views, ctx.parent);
   metadata.hidden = !about.textContent && (metadata.children?.length ?? 0) <= 1;
   if (ref.retraction?.isRetracted) {
     const warning = doc.createElement("span");

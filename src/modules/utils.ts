@@ -28,6 +28,11 @@ class Utils {
   private itemFlights = new Map<string, Promise<Zotero.Item | undefined>>();
   private matchIndex = new LibraryMatchIndex();
 
+  public warmLibraryIndex(libraryID?: number): Promise<void> {
+    const id = libraryID || this.resolveLibraryID();
+    return id ? this.matchIndex.warmLibrary(id) : Promise.resolve();
+  }
+
   public clearLibraryItemCache(libraryIDs?:Set<number>): void {
     this.matchIndex.clear(libraryIDs);
     if(libraryIDs){

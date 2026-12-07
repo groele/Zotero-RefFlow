@@ -187,6 +187,8 @@ export async function sortReferences(panel: HTMLElement): Promise<void> {
   const sort = Zotero.Prefs.get(`${config.addonRef}.sortBy`);
   if (sort === "Recency") displayed.sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
   if (sort === "Cited Count") displayed.sort((a, b) => Number(b.citationCount || 0) - Number(a.citationCount || 0));
+  if (sort === "Mentions") displayed.sort((a, b) => Number(b.mentionCount || 0) - Number(a.mentionCount || 0));
+  if (sort === "Unimported") displayed.sort((a, b) => Number(Boolean(a._item)) - Number(Boolean(b._item)));
   const identity = panel.getAttribute("data-refflow-item-id");
   await (panel as any)._cards?.render(displayed, () => panel.isConnected && panel.getAttribute("data-refflow-item-id") === identity && (panel as any).references === refs);
   (panel as any)._cards?.updateStatus();

@@ -1,6 +1,6 @@
 {
   "name": "zotero-refflow",
-  "version": "17.1.0",
+  "version": "17.2.0",
   "description": "Discover references, citing works, and related research; derived from Zotero Reference / Ethereal Reference by Polygon / MuiseDestiny.",
   "config": {
     "addonName": "Zotero RefFlow",
@@ -8,11 +8,11 @@
     "addonRef": "refflow",
     "addonInstance": "ZoteroRefFlow",
     "releaseDate": "2026-12-07",
-    "releaseTag": "v17.1.0",
+    "releaseTag": "v17.2.0",
     "downloadURL": "https://raw.githubusercontent.com/groele/Zotero-RefFlow/main/zotero-refflow.xpi",
     "updateURL": "https://raw.githubusercontent.com/groele/Zotero-RefFlow/main/update.json",
     "issuesURL": "https://github.com/groele/Zotero-RefFlow/issues",
-    "releaseNotesURL": "https://github.com/groele/Zotero-RefFlow/blob/main/docs/releases/v17.1.0.md",
+    "releaseNotesURL": "https://github.com/groele/Zotero-RefFlow/blob/main/docs/releases/v17.2.0.md",
     "upstreamURL": "https://github.com/MuiseDestiny/zotero-reference"
   },
   "main": "src/index.ts",

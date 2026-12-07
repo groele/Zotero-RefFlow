@@ -222,3 +222,10 @@ multi-prefetch-done = Precaricamento completato: { $loaded } / { $total } carica
 multi-cocite-title = Zotero RefFlow Riferimenti condivisi
 multi-menu-prefetch = Precarica cache riferimenti in blocco
 multi-menu-cocite = Trova riferimenti condivisi (Co-citazioni)
+
+toolbar-sort-mentions = Ordine: Menzioni
+toolbar-sort-unimported = Ordine: Mancanti
+cards-sort-mentions = Ordina: Citazioni nel testo
+cards-sort-unimported = Ordina: Non in libreria prima
+cards-mentions-jump-tip = Clicca per passare alle pagine di citazione nel testo (p. { $pages })
+tip-translate-unavailable = Plugin PDF Translate non rilevato o traduzione non riuscita
