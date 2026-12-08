@@ -2,6 +2,7 @@ import "./setup";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import BatchImporter from "../src/modules/batchImporter";
+import { executeCardSettingsAction } from "../src/modules/cardSettingsActions";
 
 test("rapid batch IDs cannot collide in the same second",()=>{
   const ids=Array.from({length:1000},()=>BatchImporter.generateBatchId());
@@ -66,4 +67,211 @@ test("per-call rollback results retain ownership across concurrent libraries",as
  const [a,b]=await Promise.all([BatchImporter.rollbackBatchDetailed({id:11,libraryID:1} as any,"a"),BatchImporter.rollbackBatchDetailed({id:22,libraryID:2} as any,"b")]);
  assert.deepEqual(a,{removed:11,retainedIDs:[11]});assert.deepEqual(b,{removed:22,retainedIDs:[22]});
  }finally{(BatchImporter as any).rollback=original;BatchImporter.lastRollback=previous;}
+});
+
+test("BatchImporter pre-resolves metadata concurrently before serial write transactions and respects allowMetadataWithoutDOI pref", async () => {
+  const z: any = Zotero;
+  const tool: any = (globalThis as any).ztoolkit;
+  const savedTranslate = z.Translate;
+  const savedItems = z.Items;
+  const savedItem = z.Item;
+  const savedLibraries = z.Libraries;
+  const savedDB = z.DB;
+  const savedSearch = z.Search;
+  const savedItemTypes = z.ItemTypes;
+  const savedItemFields = z.ItemFields;
+  const savedGetMainWindow = z.getMainWindow;
+  const savedPrefsGet = z.Prefs.get;
+  const savedProgress = tool.ProgressWindow;
+  let inflight = 0;
+  let maxInflight = 0;
+
+  tool.ProgressWindow = class {
+    createLine() { return this; }
+    show() { return this; }
+    changeLine() {}
+    changeHeadline() {}
+    startCloseTimer() {}
+  };
+  z.Libraries = { get: () => ({ editable: true, filesEditable: true }) };
+  z.DB = { executeTransaction: async (fn: any) => fn() };
+  z.Search = class { addCondition() {} async search() { return []; } };
+  z.ItemTypes = { getID: () => 1 };
+  z.ItemFields = { getID: (f: string) => f, isValidForType: () => true };
+  z.getMainWindow = () => ({ IOUtils: { exists: async () => false, readJSON: async () => undefined, writeJSON: async () => {} } });
+
+  z.Translate = {
+    Search: class {
+      doi = "";
+      setIdentifier(id: any) { this.doi = id.DOI; }
+      async getTranslators() { return ["mock"]; }
+      setTranslator() {}
+      async translate() {
+        inflight++;
+        maxInflight = Math.max(maxInflight, inflight);
+        await new Promise((r) => setTimeout(r, 15));
+        inflight--;
+        return [{ title: `Paper ${this.doi}`, DOI: this.doi, itemType: "journalArticle" }];
+      }
+    },
+  };
+  const parent: any = {
+    id: 1, libraryID: 1, deleted: false, relatedItems: [],
+    isRegularItem: () => true, isEditable: () => true,
+    getField: () => "Parent", getCollections: () => [],
+    addRelatedItem: () => {}, save: async () => {},
+  };
+  z.Items = { get: () => parent, getAsync: async () => [] };
+  z.Item = class {
+    id = Math.floor(Math.random() * 10000) + 10;
+    key = `K${this.id}`;
+    libraryID = 1; itemTypeID = 1; deleted = false; relatedItems: string[] = [];
+    fields: Record<string, string> = {};
+    isRegularItem() { return true; }
+    getField(f: string) { return this.fields[f] || ""; }
+    setField(f: string, v: string) { this.fields[f] = v; }
+    setCreators() {}
+    getCollections() { return []; }
+    addToCollection() {}
+    addRelatedItem() {}
+    async save() {}
+  };
+
+  try {
+    const refs = [1, 2, 3, 4].map((i) => ({
+      title: `Concurrent Paper ${i}`,
+      authors: ["Lin"],
+      year: "2024",
+      identifiers: { DOI: `10.1000/c-${i}` },
+    }));
+    const res = await BatchImporter.importAll(parent, refs as any, {
+      downloadOA: false,
+      createSubCollection: false,
+      createManifestNote: false,
+    });
+    assert.equal(res.importedCount, 4);
+    assert.ok(maxInflight > 1 && maxInflight <= 3, `expected bounded pre-resolve concurrency 2..3, got ${maxInflight}`);
+
+    let capturedOpts: any;
+    z.Prefs.get = (k: string) => (k.endsWith(".import.allowMetadataWithoutDOI") ? true : savedPrefsGet?.(k));
+    await executeCardSettingsAction("import-all", {
+      disposed: false,
+      body: { isConnected: true, getAttribute: () => "1", ownerDocument: { defaultView: {} } } as any,
+      parent,
+      refs: [{ title: "No DOI Paper", year: "2024" }] as any,
+      subset: [{ title: "No DOI Paper", year: "2024" }] as any,
+      selectedCount: 1,
+      views: { utils: { importCollections: () => [] } } as any,
+      batchResults: {
+        run: async (_p: any, _r: any, opts: any) => {
+          capturedOpts = opts;
+          return { importedCount: 1, existingCount: 0, failedCount: 0, failures: [] };
+        },
+      } as any,
+      invalidateLibraryMatches: () => {},
+      label: () => ({ textContent: "" } as any),
+      open: () => {},
+    });
+    assert.equal(capturedOpts?.allowMetadataWithoutDOI, true);
+  } finally {
+    z.Translate = savedTranslate;
+    z.Items = savedItems;
+    z.Item = savedItem;
+    z.Libraries = savedLibraries;
+    z.DB = savedDB;
+    z.Search = savedSearch;
+    z.ItemTypes = savedItemTypes;
+    z.ItemFields = savedItemFields;
+    z.getMainWindow = savedGetMainWindow;
+    z.Prefs.get = savedPrefsGet;
+    tool.ProgressWindow = savedProgress;
+  }
+});
+
+test("BatchResults renders stat pills, retry, filter-unimported, and dismiss controls", async () => {
+  const { default: BatchResults } = await import("../src/modules/batchResults");
+  const listeners = new Map<string, Array<() => void>>();
+  const makeEl = (tag: string): any => {
+    const children: any[] = [];
+    const classes = new Set<string>();
+    const el: any = {
+      tagName: tag.toUpperCase(),
+      children,
+      dataset: {},
+      style: {},
+      hidden: false,
+      disabled: false,
+      classList: {
+        add: (...c: string[]) => c.forEach((x) => classes.add(x)),
+        remove: (...c: string[]) => c.forEach((x) => classes.delete(x)),
+        toggle: (c: string, force?: boolean) => (force === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : force ? classes.add(c) : classes.delete(c)),
+      },
+      set className(v: string) { classes.clear(); v.split(/\s+/).filter(Boolean).forEach((x) => classes.add(x)); },
+      get className() { return [...classes].join(" "); },
+      setAttribute: (k: string, v: string) => { el[`attr_${k}`] = v; },
+      removeAttribute: (k: string) => { delete el[`attr_${k}`]; },
+      append: (...nodes: any[]) => children.push(...nodes),
+      before: () => {},
+      remove: () => { el.removed = true; },
+      focus: () => {},
+      querySelector: (sel: string): any => {
+        if (sel.startsWith("[data-batch-action=")) {
+          const act = sel.match(/="([^"]+)"/)?.[1];
+          const find = (n: any): any => n?.dataset?.batchAction === act ? n : (n?.children || []).map(find).find(Boolean);
+          return find(el);
+        }
+        return null;
+      },
+      addEventListener: (ev: string, fn: () => void) => {
+        const arr = listeners.get(`${tag}:${ev}`) || [];
+        arr.push(fn);
+        listeners.set(`${tag}:${ev}`, arr);
+      },
+    };
+    return el;
+  };
+  let filterApplied = "";
+  let importCalls = 0;
+  const doc = { createElement: makeEl } as any;
+  const body: any = {
+    ownerDocument: doc,
+    isConnected: true,
+    getAttribute: (k: string) => (k === "data-refflow-item-id" ? "42" : null),
+    querySelector: () => null,
+    _cards: {
+      setFilterMode: (m: string) => { filterApplied = m; },
+      invalidateLibraryMatches: () => {},
+    },
+  };
+  const grid: any = { before: () => {} };
+  const views: any = {
+    utils: { copyText: () => {} },
+    importReferences: async (_p: any, refs: any[]) => {
+      importCalls++;
+      return importCalls === 1
+        ? {
+            importedCount: 1,
+            existingCount: 1,
+            failedCount: 1,
+            cancelled: false,
+            failures: [{ index: 0, title: refs[0].title, doi: "10.1000/fail", code: "timeout", reason: "timeout" }],
+          }
+        : { importedCount: 1, existingCount: 0, failedCount: 0, cancelled: false, failures: [] };
+    },
+  };
+  const br = new BatchResults(views, body, grid);
+  const res = await br.run({ id: 42, deleted: false } as any, [{ title: "Fail Paper", identifiers: { DOI: "10.1000/fail" }, authors: [] } as any], {});
+  assert.equal(res.failedCount, 1);
+  const panel = (br as any).panel;
+  assert.ok(panel.className.includes("is-has-failures"));
+  const filterBtn = panel.querySelector('[data-batch-action="filter-unimported"]');
+  assert.ok(filterBtn);
+  const retryBtn = panel.querySelector('[data-batch-action="retry"]');
+  assert.ok(retryBtn);
+  const dismissBtn = panel.querySelector('[data-batch-action="dismiss"]');
+  assert.ok(dismissBtn);
+  filterBtn.addEventListener = () => {};
+  const clickHandlers = listeners.get("button:click") || [];
+  for (const fn of clickHandlers) fn();
+  assert.equal(filterApplied, "unimported");
 });

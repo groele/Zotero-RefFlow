@@ -1,3 +1,8 @@
+export function extractReferenceYear(year: unknown): number {
+  const match = String(year ?? "").match(/\b(18|19|20)\d{2}\b/);
+  return match ? Number(match[0]) : 0;
+}
+
 export interface ParsedReferenceQuery {
   terms: string[];
   yearMin?: number;
@@ -137,7 +142,7 @@ export function matchesReferenceQuery(
     if (!doi.includes(parsed.doiQuery)) return false;
   }
   if (parsed.yearMin !== undefined || parsed.yearMax !== undefined) {
-    const y = Number(String(ref.year || "").match(/\d{4}/)?.[0] || 0);
+    const y = extractReferenceYear(ref.year);
     if (!y) return false;
     if (parsed.yearMin !== undefined && y < parsed.yearMin) return false;
     if (parsed.yearMax !== undefined && y > parsed.yearMax) return false;

@@ -15,7 +15,7 @@ export function syncCancelButton(views: Views, body: Element): void {
   const cancel = body.querySelector<HTMLElement>("#refflow-cancel");
   if (cancel) {
     const itemID = Number(body.getAttribute("data-refflow-item-id"));
-    cancel.hidden = !body.hasAttribute("aria-busy") && !(views.getPendingImports().get(body)?.get(itemID));
+    cancel.hidden = !body.hasAttribute("aria-busy") && !(views.getPendingImports().get(body)?.get(itemID)) && !(body as any)._isEnriching?.();
   }
   (body as any)._syncChrome?.();
 }
@@ -24,6 +24,7 @@ export function syncCancelButton(views: Views, body: Element): void {
  * Resets the contents and state of a reference sidebar pane.
  */
 export function resetReferencePane(views: Views, body: Element): void {
+  (body as any)._cancelEnrich?.();
   emptyStates.delete(body);
   views.referenceTasks.invalidate(body);
   (body as any).references = [];
@@ -54,6 +55,7 @@ export function resetReferencePane(views: Views, body: Element): void {
  * Cancels active imports and background fetch tasks for a reference sidebar pane.
  */
 export function cancelReferencePane(views: Views, body: Element): void {
+  (body as any)._cancelEnrich?.();
   BatchImporter.cancelImports(Number(body.getAttribute("data-refflow-item-id")), body);
   emptyStates.delete(body);
   views.referenceTasks.invalidate(body);

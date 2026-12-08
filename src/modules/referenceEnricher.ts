@@ -144,48 +144,75 @@ export async function enrichReferencesMetadata(
     options.onProgress?.(completedSteps, totalSteps);
   }
 
-  // Stage 2: Strict identity-verified DOI & metric resolution for entries without printed DOIs
+  // Stage 2: Strict identity-verified DOI & metric resolution for entries without printed DOIs (bounded concurrency)
   if (missingCandidates.length && typeof api?.resolveWork === "function") {
-    for (const ref of missingCandidates) {
-      if (options.signal?.aborted || views.isDisposed()) break;
-      const resolved = await api.resolveWork(ref.title, ref.authors?.[0], ref.year, options.signal).catch(() => undefined);
-      if (options.signal?.aborted || views.isDisposed()) break;
-      if (resolved?.doi) {
-        const normDoi = CitationVerifier.normalizeDOI(resolved.doi);
-        if (normDoi) {
-          const hadOA = Boolean(ref.isOA || ref.oaUrl);
-          const rInfo: any = resolved.info || resolved;
-          ref.identifiers = { ...(ref.identifiers || {}), DOI: normDoi };
-          if (!ref.url) ref.url = `https://doi.org/${normDoi}`;
-          const cited = typeof rInfo?.citationCount === "number" ? rInfo.citationCount : undefined;
-          if (cited !== undefined && (ref as any).citationCount === undefined) {
-            (ref as any).citationCount = cited;
+    let cursor = 0;
+    const workerCount = Math.min(3, missingCandidates.length);
+    const worker = async () => {
+      while (cursor < missingCandidates.length) {
+        if (options.signal?.aborted || views.isDisposed()) return;
+        const ref = missingCandidates[cursor++];
+        const resolved = await api.resolveWork(ref.title, ref.authors?.[0], ref.year, options.signal).catch(() => undefined);
+        if (options.signal?.aborted || views.isDisposed()) return;
+        if (resolved?.doi) {
+          const normDoi = CitationVerifier.normalizeDOI(resolved.doi);
+          if (normDoi) {
+            const hadOA = Boolean(ref.isOA || ref.oaUrl);
+            const rInfo: any = resolved.info || resolved;
+            ref.identifiers = { ...(ref.identifiers || {}), DOI: normDoi };
+            if (!ref.url) ref.url = `https://doi.org/${normDoi}`;
+            const cited = typeof rInfo?.citationCount === "number" ? rInfo.citationCount : undefined;
+            if (cited !== undefined && (ref as any).citationCount === undefined) {
+              (ref as any).citationCount = cited;
+            }
+            const oaLink = resolved.oaUrl || rInfo?.oaUrl;
+            if (oaLink && !ref.oaUrl) {
+              ref.oaUrl = oaLink;
+              ref.isOA = true;
+            } else if (rInfo?.isOA) {
+              ref.isOA = true;
+            }
+            const venue = rInfo?.primaryVenue || rInfo?.publicationVenue || rInfo?.venue;
+            if (venue && !ref.publicationVenue) ref.publicationVenue = String(venue);
+            ref.enriched = true;
+            summary.enrichedCount++;
+            summary.doiResolvedCount++;
+            if (!hadOA && (ref.isOA || ref.oaUrl)) summary.oaFoundCount++;
           }
-          const oaLink = resolved.oaUrl || rInfo?.oaUrl;
-          if (oaLink && !ref.oaUrl) {
-            ref.oaUrl = oaLink;
-            ref.isOA = true;
-          } else if (rInfo?.isOA) {
-            ref.isOA = true;
-          }
-          const venue = rInfo?.primaryVenue || rInfo?.publicationVenue || rInfo?.venue;
-          if (venue && !ref.publicationVenue) ref.publicationVenue = String(venue);
-          ref.enriched = true;
-          summary.enrichedCount++;
-          summary.doiResolvedCount++;
-          if (!hadOA && (ref.isOA || ref.oaUrl)) summary.oaFoundCount++;
         }
+        completedSteps++;
+        options.onProgress?.(completedSteps, totalSteps);
       }
-      completedSteps++;
-      options.onProgress?.(completedSteps, totalSteps);
-    }
+    };
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
   }
 
-  // Persist enriched PDF snapshot back to per-paper cache when allowed
+  // Persist enriched PDF snapshot back to per-paper cache when allowed, preserving existing metadata
   if (summary.enrichedCount > 0 && parent && cacheEnabled("PDF") && views.storage) {
     const sig = await views.pdfCacheSignature(parent).catch(() => "");
     if (sig && !options.signal?.aborted && !views.isDisposed()) {
-      await views.storage.set(parent, "pdf", cacheReferenceResult({ references, source: "PDF" }, sig)).catch(() => undefined);
+      const prevRaw = typeof views.storage.getAsync === "function"
+        ? await views.storage.getAsync(parent, "pdf").catch(() => undefined)
+        : undefined;
+      const prevSnap = prevRaw?.snapshot && typeof prevRaw.snapshot === "object" ? prevRaw.snapshot : undefined;
+      const nextCache = cacheReferenceResult(
+        {
+          references,
+          source: prevSnap?.source || "PDF",
+          partial: prevSnap?.partial,
+          expected: prevSnap?.expected,
+          status: prevSnap?.status,
+          attempts: prevRaw?.attempts ?? prevSnap?.attempts,
+        },
+        sig,
+      ) as any;
+      if (prevRaw?.attempts !== undefined || prevSnap?.attempts !== undefined) {
+        nextCache.attempts = prevRaw?.attempts ?? prevSnap?.attempts;
+      }
+      if (prevRaw?.sourceEvidence !== undefined) {
+        nextCache.sourceEvidence = prevRaw.sourceEvidence;
+      }
+      await views.storage.set(parent, "pdf", nextCache).catch(() => undefined);
     }
   }
 

@@ -33,6 +33,20 @@ class Utils {
     return id ? this.matchIndex.warmLibrary(id) : Promise.resolve();
   }
 
+  public findFastMatch(info: ItemBaseInfo, libraryID?: number): Zotero.Item | undefined {
+    const id = libraryID || this.resolveLibraryID();
+    return id ? this.matchIndex.findFastMatch(info, id) : undefined;
+  }
+
+  public async prematchReferences(refs: ItemBaseInfo[], libraryID?: number): Promise<void> {
+    const id = libraryID || this.resolveLibraryID();
+    if (!id || !refs.length) return;
+    const matches = await this.matchIndex.matchReferences(refs, id);
+    for (const [ref, item] of matches.entries()) {
+      if (item && !item.deleted) ref._item = item;
+    }
+  }
+
   public clearLibraryItemCache(libraryIDs?:Set<number>): void {
     this.matchIndex.clear(libraryIDs);
     if(libraryIDs){
@@ -151,7 +165,7 @@ class Utils {
     // allowed to drop display hints, but must never turn an existing item into
     // a definitive miss immediately before an insert.
     if(fresh)return this.searchItem(info,libraryID);
-    const fast = this.matchIndex.findFastMatch(info, libraryID);
+    const fast = await this.matchIndex.resolveFastMatch(info, libraryID);
     if (fast && !fast.deleted) {
       info._item = fast;
       return fast;

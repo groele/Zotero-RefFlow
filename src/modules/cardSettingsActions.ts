@@ -70,6 +70,7 @@ export async function executeCardSettingsAction(
         createSubCollection: Zotero.Prefs.get(`${config.addonRef}.import.createSubCollection`) !== false,
         createManifestNote: Zotero.Prefs.get(`${config.addonRef}.import.createManifestNote`) !== false,
         resolveMissingDOI: Zotero.Prefs.get(`${config.addonRef}.import.resolveMissingDOI`) !== false,
+        allowMetadataWithoutDOI: Zotero.Prefs.get(`${config.addonRef}.import.allowMetadataWithoutDOI`) === true,
         autoTag: String(Zotero.Prefs.get(`${config.addonRef}.import.autoTag`) || "").trim() || undefined,
       },
       chosen.map((ref) => all.indexOf(ref) + 1)

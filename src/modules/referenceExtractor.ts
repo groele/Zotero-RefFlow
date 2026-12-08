@@ -109,6 +109,47 @@ export function joinReferenceLines(prev: string, next: string): string {
   return `${prev} ${next}`;
 }
 
+function isBibliographicEntry(ref: ExtractedReference): boolean {
+  const t = ref.text;
+  if (t.length > 900) return false;
+  if (!/\b(?:18|19|20)\d{2}[a-z]?\b|10\.\d{4,9}\//i.test(t)) return false;
+  const hasAuthorCue = AUTHOR_INITIALS_START.test(t) ||
+    /^(?:[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’.-]+,\s*(?:[A-Z]\.|et\s+al\.|and\s+)|[\u4e00-\u9fff]{2,8}(?:等|著)?[，,（(])/.test(t);
+  const hasVenueOrId = /10\.\d{4,9}\/|https?:\/\/|arXiv:|PMID|\b(?:vol|no|pp?|eds?|proc|conf|journal|trans|press|univ)\b\.?/i.test(t);
+  const sentenceBreaks = (t.match(/\.\s+[A-ZÀ-ÖØ-Þ"“\u4e00-\u9fff]/g) || []).length;
+  return hasAuthorCue || hasVenueOrId || sentenceBreaks >= 2;
+}
+
+function validateUnheadedReferences(collected: ExtractedReference[]): ExtractedReference[] {
+  if (collected.length < 3) return [];
+  if (collected.some(ref => ref.number !== undefined)) {
+    const evidence = collected.filter(ref => /\b(?:18|19|20)\d{2}\b|10\.\d{4,9}\//.test(ref.text));
+    const firstNumber = collected[0].number;
+    const increasingNumbers = firstNumber !== undefined && firstNumber <= 5 &&
+      collected.every((ref, i) => ref.number !== undefined && (i === 0 || ref.number > (collected[i - 1].number || 0)));
+    let sequentialSteps = 0;
+    for (let i = 1; i < collected.length; i++) {
+      if ((collected[i].number || 0) === (collected[i - 1].number || 0) + 1) sequentialSteps++;
+    }
+    const coherentSteps = sequentialSteps >= Math.max(2, Math.floor((collected.length - 1) * 0.6));
+    if (evidence.length < Math.ceil(collected.length * 0.6) || !increasingNumbers || !coherentSteps) return [];
+    return collected;
+  }
+  // Unheaded Author-Year: extract the longest contiguous bibliographic block (typically trailing).
+  let bestRun: ExtractedReference[] = [];
+  let run: ExtractedReference[] = [];
+  for (const ref of collected) {
+    if (isBibliographicEntry(ref) && (!run.length || ref.page - run[run.length - 1].page <= 2)) {
+      run.push(ref);
+      if (run.length >= bestRun.length) bestRun = run;
+    } else {
+      run = isBibliographicEntry(ref) ? [ref] : [];
+      if (run.length >= bestRun.length) bestRun = run;
+    }
+  }
+  return bestRun.length >= 3 ? bestRun : [];
+}
+
 /** Extract a bibliography section from page-ordered PDF text lines. */
 export function extractReferencesFromLines(input: ReferenceTextLine[]): ExtractedReference[] {
   // Repeated margin text is a running header/footer, not part of a wrapped citation.
@@ -147,7 +188,7 @@ export function extractReferencesFromLines(input: ReferenceTextLine[]): Extracte
     const numbered = getNumber(line.text, numberedStyle ? current?.number : undefined);
     const authorYear = (AUTHOR_YEAR_START.test(line.text) || AUTHOR_INITIALS_START.test(line.text)) &&
       (!current || current.x === undefined || line.x === undefined || line.x <= current.x + 4);
-    const referenceStart = numbered !== undefined || (headingIndex >= 0 && authorYear && !numberedStyle);
+    const referenceStart = numbered !== undefined || (authorYear && !numberedStyle);
     if (referenceStart) {
       if (current && current.text.length >= 12) collected.push(current);
       const text = numbered !== undefined ? stripNumber(line.text) : line.text;
@@ -167,29 +208,9 @@ export function extractReferencesFromLines(input: ReferenceTextLine[]): Extracte
       }
       continue;
     }
-
-    // If no bibliography heading exists, don't treat arbitrary prose as a reference list.
-    if (headingIndex < 0 && NUMBERED_START.test(line.text)) {
-      current = { text: stripNumber(line.text), number: numbered, page: line.page, y: line.y };
-      sawReference = true;
-    }
   }
   finish();
 
-  // Without a heading, require a coherent block of at least three entries with strong
-  // bibliographic evidence. Allow isolated missing numbers while rejecting prose steps.
-  if (headingIndex < 0) {
-    if (collected.length < 3) return [];
-    const evidence = collected.filter(ref => /\b(?:18|19|20)\d{2}\b|10\.\d{4,9}\//.test(ref.text));
-    const firstNumber = collected[0].number;
-    const increasingNumbers = firstNumber !== undefined && firstNumber <= 5 &&
-      collected.every((ref, i) => ref.number !== undefined && (i === 0 || ref.number > (collected[i - 1].number || 0)));
-    let sequentialSteps = 0;
-    for (let i = 1; i < collected.length; i++) {
-      if ((collected[i].number || 0) === (collected[i - 1].number || 0) + 1) sequentialSteps++;
-    }
-    const coherentSteps = sequentialSteps >= Math.max(2, Math.floor((collected.length - 1) * 0.6));
-    if (evidence.length < Math.ceil(collected.length * 0.6) || !increasingNumbers || !coherentSteps) return [];
-  }
-  return collected.filter(ref => ref.text.length >= 12);
+  const verified = headingIndex < 0 ? validateUnheadedReferences(collected) : collected;
+  return verified.filter(ref => ref.text.length >= 12);
 }

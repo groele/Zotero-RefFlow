@@ -107,3 +107,94 @@ test("registerReaderCitationPopup hooks and unhooks Zotero.Reader cleanly", () =
     z.Reader = savedReader;
   }
 });
+
+test("registerReaderCitationPopup invalidates open sidebar panes on import and offers extract prompt when cache is empty", async () => {
+  const z: any = Zotero;
+  const savedReader = z.Reader;
+  const savedItems = z.Items;
+  const savedPrefsGet = z.Prefs.get;
+  const listeners = new Map<string, Function>();
+  z.Reader = {
+    registerEventListener: (type: string, fn: Function) => { listeners.set(type, fn); },
+    unregisterEventListener: (type: string, fn: Function) => { if (listeners.get(type) === fn) listeners.delete(type); },
+  };
+  const parentItem: any = {
+    id: 77, libraryID: 1, deleted: false,
+    isAttachment: () => false, isRegularItem: () => true,
+  };
+  z.Items = { get: () => parentItem };
+  z.Prefs.get = (k: string) => (k.endsWith(".enable") || k.endsWith(".readerSelectionPopup") ? true : savedPrefsGet?.(k));
+
+  const makeNode = (): any => {
+    const children: any[] = [];
+    const handlers = new Map<string, Function>();
+    return {
+      isConnected: true,
+      style: {},
+      children,
+      hidden: false,
+      disabled: false,
+      textContent: "",
+      append: (...els: any[]) => children.push(...els),
+      replaceChildren: (...els: any[]) => { children.length = 0; children.push(...els); },
+      addEventListener: (ev: string, fn: Function) => handlers.set(ev, fn),
+      click: async () => handlers.get("click")?.({ stopPropagation: () => {} }),
+    };
+  };
+
+  let invalidated = 0;
+  let refreshed = 0;
+  const paneBody: any = {
+    isConnected: true,
+    references: [] as any[],
+    getAttribute: (k: string) => (k === "data-refflow-item-id" ? "77" : k === "data-refflow-result-type" ? "References" : ""),
+    _cards: { invalidateLibraryMatches: () => { invalidated++; } },
+  };
+  const fakeViews: any = {
+    isDisposed: () => false,
+    getPanes: () => new Set([paneBody]),
+    storage: { getAsync: async () => undefined },
+    refreshReferences: async () => {
+      refreshed++;
+      paneBody.references = [{ number: 1, title: "Attention Is All You Need", authors: ["Vaswani"], year: "2017", identifiers: { DOI: "10.5555/attn" } }];
+    },
+    importReferences: async (_p: any, refs: any[]) => {
+      refs[0]._item = { id: 999 };
+      return { importedCount: 1, existingCount: 0, failedCount: 0, failures: [] };
+    },
+    utils: {
+      searchLibraryItem: async () => undefined,
+      importCollections: () => [],
+      selectItemInLibrary: async () => {},
+    },
+  };
+
+  try {
+    const dispose = registerReaderCitationPopup(fakeViews);
+    const handler = listeners.get("renderTextSelectionPopup")!;
+
+    // 1. Empty cache with citation-like selection renders extract prompt and triggers refreshReferences
+    const appended1: any[] = [];
+    handler({
+      reader: { itemID: 77 },
+      doc: { defaultView: { document: { getElementById: () => undefined, querySelector: () => undefined } }, createElement: makeNode },
+      params: { annotation: { text: "[1]" } },
+      append: (n: any) => appended1.push(n),
+    });
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(appended1[0].hidden, false);
+    const extractBtn = appended1[0].children[0].children[1];
+    await extractBtn.click();
+    assert.equal(refreshed, 1);
+
+    // 2. Single-item + Import notifies open sidebar pane via invalidateLibraryMatches
+    const importBtn = appended1[0].children[1].children[2].children[1];
+    await importBtn.click();
+    assert.equal(invalidated, 1);
+    dispose();
+  } finally {
+    z.Reader = savedReader;
+    z.Items = savedItems;
+    z.Prefs.get = savedPrefsGet;
+  }
+});

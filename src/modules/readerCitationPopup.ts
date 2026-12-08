@@ -16,6 +16,28 @@ function findActivePaneBodyForItem(views: Views, parentID: number, hostDoc?: Doc
   return fallback;
 }
 
+function invalidateOpenPanesForItem(views: Views, parentID: number): void {
+  for (const body of views.getPanes()) {
+    if (body.isConnected && Number(body.getAttribute("data-refflow-item-id")) === parentID) {
+      (body as any)._cards?.invalidateLibraryMatches?.();
+    }
+  }
+}
+
+function openRefFlowSidebarTab(hostDoc?: Document): void {
+  if (!hostDoc) return;
+  const contextInner = hostDoc.getElementById("zotero-context-pane-inner") as any;
+  if (contextInner && contextInner.collapsed) contextInner.collapsed = false;
+  const sidenavBtn = hostDoc.querySelector<HTMLElement>(
+    `#zotero-context-pane-sidenav [data-pane$="-${config.addonRef}-references"], #zotero-view-item-sidenav [data-pane$="-${config.addonRef}-references"]`,
+  );
+  sidenavBtn?.click?.();
+}
+
+function looksLikeCitationSelection(text: string): boolean {
+  return /\[\s*\d+(?:\s*[-–,\s]+\d+)*\s*\]|\([A-Z][^()]{1,60}(?:18|19|20)\d{2}[a-z]?\)/.test(text);
+}
+
 async function resolveReferencesForParent(views: Views, parent: Zotero.Item, reader?: any): Promise<ItemBaseInfo[]> {
   for (const body of views.getPanes()) {
     if (body.isConnected && Number(body.getAttribute("data-refflow-item-id")) === parent.id) {
@@ -38,14 +60,7 @@ async function resolveReferencesForParent(views: Views, parent: Zotero.Item, rea
 
 function focusReferenceInSidebar(views: Views, parent: Zotero.Item, ref: ItemBaseInfo, hostWin?: Window): void {
   const hostDoc = hostWin?.document;
-  if (hostDoc) {
-    const contextInner = hostDoc.getElementById("zotero-context-pane-inner") as any;
-    if (contextInner && contextInner.collapsed) contextInner.collapsed = false;
-    const sidenavBtn = hostDoc.querySelector<HTMLElement>(
-      `#zotero-context-pane-sidenav [data-pane$="-${config.addonRef}-references"], #zotero-view-item-sidenav [data-pane$="-${config.addonRef}-references"]`,
-    );
-    sidenavBtn?.click?.();
-  }
+  openRefFlowSidebarTab(hostDoc);
   const body = findActivePaneBodyForItem(views, parent.id, hostDoc);
   if (!body) return;
   const cards = (body as any)._cards;
@@ -135,8 +150,13 @@ function renderPopupMatches(
             createSubCollection: false,
             createManifestNote: false,
             resolveMissingDOI: Zotero.Prefs.get(`${config.addonRef}.import.resolveMissingDOI`) !== false,
+            allowMetadataWithoutDOI: Zotero.Prefs.get(`${config.addonRef}.import.allowMetadataWithoutDOI`) === true,
           });
-          importBtn.textContent = ref._item || res?.importedCount || res?.existingCount ? "✓" : importSummaryText(res);
+          const imported = Boolean(ref._item || res?.importedCount || res?.existingCount);
+          if (imported) invalidateOpenPanesForItem(views, parent.id);
+          importBtn.textContent = ref._item
+            ? (getString("cards-show-library") || "Show in Zotero")
+            : (imported ? "✓" : importSummaryText(res));
         }
       } catch (err) {
         importBtn.textContent = importErrorText(err).slice(0, 26);
@@ -151,6 +171,54 @@ function renderPopupMatches(
     card.append(actions);
     container.append(card);
   }
+}
+
+function renderEmptyCachePrompt(
+  doc: Document,
+  container: HTMLElement,
+  selectedText: string,
+  parent: Zotero.Item,
+  views: Views,
+  hostWin: Window,
+  reader?: any,
+): void {
+  container.replaceChildren();
+  const row = doc.createElement("div");
+  row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;";
+  const hint = doc.createElement("span");
+  hint.style.cssText = "opacity:.78;";
+  hint.textContent = getString("reader-popup-no-cache") || "References not extracted yet";
+
+  const btn = doc.createElement("button");
+  btn.type = "button";
+  btn.textContent = getString("reader-popup-extract") || "Extract References";
+  btn.style.cssText = "appearance:none;padding:2px 8px;height:22px;border-radius:4px;font-size:10.5px;font-weight:500;cursor:pointer;border:1px solid color-mix(in srgb,#245ac7 42%,transparent);background:color-mix(in srgb,#245ac7 12%,transparent);color:inherit;white-space:nowrap;";
+  btn.addEventListener("click", async (ev) => {
+    ev.stopPropagation();
+    btn.disabled = true;
+    btn.textContent = "…";
+    try {
+      openRefFlowSidebarTab(hostWin?.document);
+      const body = findActivePaneBodyForItem(views, parent.id, hostWin?.document);
+      if (body && typeof views.refreshReferences === "function") {
+        await views.refreshReferences(body as any, false, false, false, parent);
+      }
+      if (views.isDisposed() || !container.isConnected) return;
+      const refs = await resolveReferencesForParent(views, parent, reader);
+      const matches = refs.length ? matchSelectionToReferences(selectedText, refs, 3) : [];
+      if (matches.length) {
+        renderPopupMatches(doc, container, matches, parent, views, hostWin);
+      } else {
+        btn.textContent = getString("reader-popup-extract") || "Extract References";
+        btn.disabled = false;
+      }
+    } catch {
+      btn.textContent = getString("reader-popup-extract") || "Extract References";
+      btn.disabled = false;
+    }
+  });
+  row.append(hint, btn);
+  container.append(row);
 }
 
 /**
@@ -181,7 +249,14 @@ export function registerReaderCitationPopup(views: Views): () => void {
       append(wrapper);
 
       void resolveReferencesForParent(views, parent, reader).then(async (refs) => {
-        if (views.isDisposed() || !wrapper.isConnected || !refs.length) return;
+        if (views.isDisposed() || !wrapper.isConnected) return;
+        if (!refs.length) {
+          if (looksLikeCitationSelection(selectedText)) {
+            wrapper.hidden = false;
+            renderEmptyCachePrompt(doc, wrapper, selectedText, parent, views, hostWin, reader);
+          }
+          return;
+        }
         const matches = matchSelectionToReferences(selectedText, refs, 3);
         if (!matches.length) return;
         for (const m of matches) {

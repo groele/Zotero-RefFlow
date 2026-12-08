@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { computeBibliographyAnalytics } from "../src/modules/referenceInsights";
 import { OpenAlexProvider } from "../src/modules/openalex";
 import { enrichReferencesMetadata } from "../src/modules/referenceEnricher";
+import { ReferenceModeBar } from "../src/modules/referenceModeBar";
 import { computeCommonCitingWorks } from "../src/modules/coCitation";
 
 test("computeBibliographyAnalytics aggregates KPIs, timeline buckets, venues, and authors", () => {
@@ -43,6 +44,7 @@ test("computeBibliographyAnalytics aggregates KPIs, timeline buckets, venues, an
   assert.equal(stats.oaCount, 2);
   assert.equal(stats.doiCount, 2);
   assert.equal(stats.multiMentionCount, 2);
+  assert.equal(stats.retractedCount, 0);
   assert.equal(stats.yearBuckets.reduce((acc, b) => acc + b.count, 0), 3);
   assert.equal(stats.topVenues[0].query, 'venue:"Nature Methods"');
   assert.equal(stats.topVenues[0].count, 2);
@@ -193,4 +195,120 @@ test("computeCommonCitingWorks prioritizes seed overlap then publication recency
   assert.equal(frontier[0].reference.title, "Frontier 2026");
   assert.deepEqual(frontier[0].seedIndices, [1, 2]);
   assert.equal(frontier[1].reference.title, "Older 2022");
+});
+
+test("enrichReferencesMetadata runs Stage 2 with bounded concurrency and preserves cache metadata", async () => {
+  let inflight = 0;
+  let maxInflight = 0;
+  let savedPayload: any;
+  const storage = new Map<string, any>([
+    ["pdf", {
+      schema: 4,
+      signature: "sig-1",
+      savedAt: Date.now(),
+      references: [],
+      attempts: ["PDF: 5"],
+      sourceEvidence: { source: "PDF", count: 5, partial: true, expected: 10 },
+      snapshot: { source: "PDF", partial: true, expected: 10, status: "partial" },
+    }],
+  ]);
+
+  const fakeViews: any = {
+    isDisposed: () => false,
+    pdfCacheSignature: async () => "sig-1",
+    storage: {
+      getAsync: async (_p: any, k: string) => storage.get(k),
+      set: async (_p: any, k: string, v: any) => { savedPayload = v; storage.set(k, v); },
+    },
+    utils: {
+      API: {
+        resolveWork: async (title: string) => {
+          inflight++;
+          maxInflight = Math.max(maxInflight, inflight);
+          await new Promise((r) => setTimeout(r, 15));
+          inflight--;
+          return { doi: `10.1000/${title.slice(-1)}`, oaUrl: "https://oa.example/pdf" };
+        },
+      },
+    },
+  };
+
+  const refs: any[] = Array.from({ length: 6 }, (_, i) => ({
+    title: `Paper Title Long Enough ${i + 1}`,
+    authors: ["Author"],
+    year: "2023",
+  }));
+
+  const summary = await enrichReferencesMetadata(fakeViews, { id: 1 } as any, refs);
+  assert.equal(summary.doiResolvedCount, 6);
+  assert.ok(maxInflight > 1 && maxInflight <= 3, `expected bounded concurrency 2..3, got ${maxInflight}`);
+  assert.equal(savedPayload.snapshot.partial, true);
+  assert.equal(savedPayload.snapshot.expected, 10);
+  assert.deepEqual(savedPayload.attempts, ["PDF: 5"]);
+  assert.deepEqual(savedPayload.sourceEvidence, { source: "PDF", count: 5, partial: true, expected: 10 });
+});
+
+test("ReferenceModeBar.cancelEnrich aborts active runEnrich", async () => {
+  let capturedSignal: AbortSignal | undefined;
+  const attrs = new Map<string, string>([
+    ["data-refflow-item-id", "42"],
+    ["data-refflow-type", "References"],
+  ]);
+  const makeEl = (): any => ({
+    className: "",
+    textContent: "",
+    title: "",
+    hidden: false,
+    disabled: false,
+    dataset: {},
+    classList: { toggle: () => {} },
+    setAttribute: () => {},
+    addEventListener: () => {},
+    append: () => {},
+  });
+  const doc: any = { createElement: makeEl };
+  const label = makeEl();
+  const cancelBtn = makeEl();
+  const body: any = {
+    isConnected: true,
+    ownerDocument: doc,
+    references: [{ title: "Long Paper Title Without DOI", authors: ["Lin"], year: "2024" }],
+    getAttribute: (k: string) => attrs.get(k) || "",
+    setAttribute: (k: string, v: string) => attrs.set(k, v),
+    hasAttribute: () => false,
+    querySelector: (sel: string) => (sel === "#reference-num" ? label : sel === "#refflow-cancel" ? cancelBtn : undefined),
+  };
+  const fakeViews: any = {
+    isDisposed: () => false,
+    getPendingImports: () => new Map(),
+    utils: {
+      API: {
+        resolveWork: async (_t: string, _a: string, _y: string, signal?: AbortSignal) => {
+          capturedSignal = signal;
+          await new Promise<void>((resolve) => {
+            if (signal?.aborted) return resolve();
+            signal?.addEventListener("abort", () => resolve(), { once: true });
+          });
+          return undefined;
+        },
+      },
+    },
+  };
+  const bar = new ReferenceModeBar({
+    views: fakeViews,
+    body,
+    resetPane: () => {},
+    toggleInsights: () => {},
+    isInsightsOpen: () => false,
+    onEnriched: async () => {},
+  });
+
+  const runPromise = bar.runEnrich();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(bar.isEnriching(), true);
+  assert.equal(capturedSignal?.aborted, false);
+  bar.cancelEnrich();
+  await runPromise;
+  assert.equal(capturedSignal?.aborted, true);
+  assert.equal(bar.isEnriching(), false);
 });

@@ -114,6 +114,7 @@ export default class Views {
     win.document.querySelectorAll(`item-pane-custom-section[data-pane$="-${config.addonRef}-references"] [data-type="body"]`).forEach((body) => {
       cleanupSync(() => BatchImporter.cancelImports(undefined, body));
       cleanupSync(() => this.referenceTasks.invalidate(body));
+      cleanupSync(() => (body as any)._cancelEnrich?.());
       cleanupSync(() => (body as any)._cards?.dispose());
       this.panes.delete(body as HTMLElement);
     });
@@ -197,7 +198,10 @@ export default class Views {
     cleanupSync(() => globalThis.clearTimeout(this.libraryTimer));
     for (const menu of this.menus) cleanupSync(() => menu.remove());
     this.menus.clear();
-    for (const body of this.panes) cleanupSync(() => (body as any)._cards?.dispose());
+    for (const body of this.panes) {
+      cleanupSync(() => (body as any)._cancelEnrich?.());
+      cleanupSync(() => (body as any)._cards?.dispose());
+    }
     this.panes.clear();
     for (const tip of this.tips.values()) cleanupSync(() => tip.clear());
     this.tips.clear();

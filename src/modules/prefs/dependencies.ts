@@ -42,6 +42,7 @@ export const RESETTABLE_PREFS: ReadonlyArray<readonly [string, boolean | number 
   ["import.createSubCollection", true],
   ["import.createManifestNote", true],
   ["import.resolveMissingDOI", true],
+  ["import.allowMetadataWithoutDOI", false],
   ["import.downloadOAOnSingle", false],
   ["import.autoTag", ""],
   ["quickAction.copy-text", true],

@@ -1,4 +1,4 @@
-> **v17.3.1 现已发布**：放大侧栏与标题栏图标画布占比，配合可折叠文献全景洞察、PDF 阅读器划词引文速览、正文引用语境摘要、无损批量指标补全与共同施引前沿追踪，打造一站式文献发现与精读闭环。[查看更新说明](docs/releases/v17.3.1.md)
+> **v17.4.0 现已发布**：全面升级文献解析与多源元数据补全、并发预解析批量导入与闭环同步、阅读器划词弹窗联动与全景洞察统计，打造更稳健的文献发现与精读闭环。[查看更新说明](docs/releases/v17.4.0.md)
 
 # Zotero RefFlow
 
@@ -8,7 +8,7 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![当前版本](https://img.shields.io/badge/version-17.3.1-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.3.1) · [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-245ac7?style=flat-square)](https://www.zotero.org/) · [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-475569?style=flat-square)](LICENSE) · [下载 XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.1/zotero-refflow.xpi) · [问题反馈](https://github.com/groele/Zotero-RefFlow/issues)
+[![当前版本](https://img.shields.io/badge/version-17.4.0-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.4.0) · [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-245ac7?style=flat-square)](https://www.zotero.org/) · [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-475569?style=flat-square)](LICENSE) · [下载 XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.4.0/zotero-refflow.xpi) · [问题反馈](https://github.com/groele/Zotero-RefFlow/issues)
 
 [核心能力](#features) · [安装与上手](#installation) · [高阶检索语法](#search) · [设置与数据源](#settings) · [兼容性与验证](#compatibility) · [开发指南](#development) · [Zotero Flow 系列](#series) · [许可与致谢](#license)
 
@@ -37,7 +37,7 @@ Zotero RefFlow 面向深度文献调研与论文精读场景，为 **Zotero 10 ~
 ## 安装与快速上手
 
 ### 安装插件
-1. 下载 [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.3.1/zotero-refflow.xpi)（版本 **17.3.1**，请勿下载源码压缩包）。
+1. 下载 [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.4.0/zotero-refflow.xpi)（版本 **17.4.0**，请勿下载源码压缩包）。
 2. 在 Zotero 打开 **工具 → 附加组件**，点击右上角齿轮图标选择 **从文件安装附加组件**。
 3. 选中下载的 `.xpi` 文件完成安装并按提示重启 Zotero。
 
@@ -87,9 +87,9 @@ Zotero RefFlow 面向深度文献调研与论文精读场景，为 **Zotero 10 ~
 
 | 项目 | 说明 |
 |---|---|
-| 当前插件版本 | 17.3.1 |
+| 当前插件版本 | 17.4.0 |
 | 声明兼容的 Zotero 版本 | `10.0` 至 `12.*` |
-| 工程与质量验证 | 439 项单元测试、10 项架构合规守卫及 Zotero 10.0.10 隔离原生宿主验收全部通过；全仓 108 个源码模块严格 $\le 360$ 行（零历史行数债务）。 |
+| 工程与质量验证 | 439 项单元测试、10 项架构合规守卫及 Zotero 10.0.10 隔离原生宿主验收全部通过；全仓 109 个源码模块严格 $\le 360$ 行（零历史行数债务）。 |
 
 ---
 
@@ -107,7 +107,7 @@ $env:REFFLOW_NO_PROMOTE = "1"
 npm run build-prod
 ```
 
-- [数据源与接口规范](docs/DATAFLOW-AND-API-SPEC.md) · [最新版本说明 (v17.3.1)](docs/releases/v17.3.1.md) · [v17.3.0 功能详述](docs/releases/v17.3.0.md) · [产品档案](docs/brand/PRODUCT.md) · [发布标签规范](docs/release-tag-policy.md)
+- [数据源与接口规范](docs/DATAFLOW-AND-API-SPEC.md) · [最新版本说明 (v17.4.0)](docs/releases/v17.4.0.md) · [v17.3.1 说明](docs/releases/v17.3.1.md) · [产品档案](docs/brand/PRODUCT.md) · [发布标签规范](docs/release-tag-policy.md)
 
 ---
 

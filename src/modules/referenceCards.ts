@@ -1,4 +1,3 @@
-import { actionIcon } from "./cardActionIcon";
 import { config } from "../../package.json";
 import { getString } from "../utils/locale";
 import type Views from "./views";
@@ -16,7 +15,7 @@ import { remountVirtualWindow, measureAverageRowHeight } from "./referenceCardsV
 import { ReferenceToolbar } from "./referenceToolbar";
 import { formatReferences } from "./referenceExport";
 import { matchesReferenceQuery, parseReferenceQuery } from "./referenceSearch";
-import { observeNumberFormat, resolveJournalName } from "./referenceCardBadges";
+import { applyRowLibraryMatch, observeNumberFormat, rememberProviderRetraction } from "./referenceCardBadges";
 
 /** Compact reference cards and selection behavior aligned with the supplied XPI. */
 export default class ReferenceCards {
@@ -39,6 +38,7 @@ export default class ReferenceCards {
   private generation = 0;
   private matchGeneration = 0;
   private matchCurrent?: () => boolean;
+  private matchFilterTimer?: ReturnType<typeof globalThis.setTimeout>;
   private providerRetractions = new WeakMap<ItemBaseInfo, ItemBaseInfo["retraction"]>();
   private menus = new Set<Element>();
   private cleanup: Array<() => void> = [];
@@ -109,49 +109,53 @@ export default class ReferenceCards {
     this.cleanup.push(() => search.removeEventListener("input", onInput), () => search.removeEventListener("keydown", onKeyDown), () => grid.removeEventListener("contextmenu", onContextMenu), observeNumberFormat(body));
   }
 
-  dispose() { if (this.disposed) return; this.disposed = true; this.toolbar.dispose(); this.cleanup.forEach(cleanupSync); this.cleanup = []; for (const menu of this.menus) cleanupSync(() => menu.remove()); this.menus.clear(); globalThis.clearTimeout(this.searchTimer); this.clear(); }
-  clear(preserveResults = false) { if (!preserveResults) { this.filterMode = "all"; this.indices = new ListIndices(); this.batchResults.clear(); this.journalStatus.clear(); } this.generation++; this.matchGeneration++; this.matchCurrent = undefined; this.listCurrent = undefined; this.windowStart = 0; this.virtualCount = 0; this.observer?.disconnect(); this.matchQueue = []; globalThis.clearTimeout(this.searchTimer); globalThis.clearTimeout(this.hoverTimer); this.clearTip(); this.selected.clear(); this.refs = []; this.rows = []; this.empty?.remove(); this.empty = undefined; this.grid.replaceChildren(); this.search.value = ""; this.toolbar.sync(); }
+  dispose() { if (this.disposed) return; this.disposed = true; this.toolbar.dispose(); this.cleanup.forEach(cleanupSync); this.cleanup = []; for (const menu of this.menus) cleanupSync(() => menu.remove()); this.menus.clear(); globalThis.clearTimeout(this.searchTimer); globalThis.clearTimeout(this.matchFilterTimer); this.clear(); }
+  clear(preserveResults = false) { if (!preserveResults) { this.filterMode = "all"; this.indices = new ListIndices(); this.batchResults.clear(); this.journalStatus.clear(); } this.generation++; this.matchGeneration++; this.matchCurrent = undefined; this.listCurrent = undefined; this.windowStart = 0; this.virtualCount = 0; this.observer?.disconnect(); this.matchQueue = []; globalThis.clearTimeout(this.searchTimer); globalThis.clearTimeout(this.matchFilterTimer); globalThis.clearTimeout(this.hoverTimer); this.clearTip(); this.selected.clear(); this.refs = []; this.rows = []; this.empty?.remove(); this.empty = undefined; this.grid.replaceChildren(); this.search.value = ""; this.toolbar.sync(); }
   private clearTip() { const tip = this.tip; this.tip = undefined; if (tip) { globalThis.clearTimeout(tip.tipTimer); tip.clear(); } }
+  private scheduleMatchFilter() { if (this.filterMode !== "unimported" && this.filterMode !== "imported") return; globalThis.clearTimeout(this.matchFilterTimer); this.matchFilterTimer = globalThis.setTimeout(() => { if (!this.disposed && (this.filterMode === "unimported" || this.filterMode === "imported")) this.filter(); }, 60); }
   private drainMatches() { while (this.matchActive < 4 && this.matchQueue.length) { const match = this.matchQueue.shift()!; this.matchActive++; void match().catch(error => ztoolkit.log(error)).finally(() => { this.matchActive--; if (!this.disposed) this.drainMatches(); }); } }
   private queueLibraryMatch(row: HTMLElement, parent: Zotero.Item, current: () => boolean) {
     if (this.matchedRows.has(row)) return;
     this.matchedRows.add(row);
     const ref = (row as any).reference;
-    if (!this.providerRetractions.has(ref)) this.providerRetractions.set(ref, ref.retraction ? { ...ref.retraction } : undefined);
+    rememberProviderRetraction(this.providerRetractions, ref);
     const generation = this.matchGeneration, importRevision = row.dataset.importRevision;
     this.matchQueue.push(async () => {
       if (!current() || !row.isConnected) return;
       const found = await this.views.utils.searchLibraryItem({ ...ref, _item: undefined }, parent.libraryID);
       if (!current() || !row.isConnected || generation !== this.matchGeneration || importRevision !== row.dataset.importRevision || row.querySelector(".reference-action")?.hasAttribute("aria-busy")) return;
-      ref._item = found;
-      const local = found ? this.views.utils.API.retractionChecker.checkLocal(ref.identifiers?.DOI, found) : undefined;
-      const provider = this.providerRetractions.get(ref);
-      ref.retraction = provider?.isRetracted ? provider : local?.isRetracted ? local : provider;
-      const action = row.querySelector<HTMLButtonElement>(".reference-action")!;
-      const editable = Boolean(parent && !parent.deleted && (typeof parent.isEditable !== "function" || parent.isEditable()) && (Zotero as any).Libraries.get(parent.libraryID)?.editable !== false);
-      actionIcon(action, found ? "open" : "add", getString(found ? "cards-show-library" : (editable ? "cards-import" : "cards-library-readonly")));
-      action.disabled = Boolean(!found && !editable);
-      const dot = row.querySelector<HTMLElement>(".reference-state")!;
-      dot.style.backgroundColor = found ? "var(--color-accent, #3678b5)" : "var(--color-secondary, #9ca3af)"; dot.title = found ? getString("cards-in-library") : String(ref.year || "");
-      row.classList?.toggle?.("in-library", Boolean(found));
-      const venueEl = row.querySelector<HTMLElement>(".reference-venue");
-      const fullVenue = resolveJournalName(ref);
-      if (fullVenue && venueEl && venueEl.textContent !== fullVenue) { venueEl.textContent = fullVenue; venueEl.title = fullVenue; }
-      row.style.opacity = found ? "1" : String(Zotero.Prefs.get(`${config.addonRef}.notInLibarayOpacity`) || "1");
-      let warning = row.querySelector<HTMLElement>(".reference-retracted");
-      if (ref.retraction?.isRetracted) { if (!warning) { warning = row.ownerDocument.createElement("span"); warning.className = "reference-retracted"; row.querySelector(".reference-description")!.prepend(warning); } warning.textContent = getString("relatedbox-retracted-badge"); warning.title = ref.retraction.reason || ""; }
-      else warning?.remove();
+      applyRowLibraryMatch(row, ref, parent, found, this.views, this.providerRetractions);
+      this.scheduleMatchFilter();
       this.toolbar.sync();
       (this.body as any)._syncChrome?.();
     });
   }
 
+  private async prematchAllRefs(refs: ItemBaseInfo[], parent: Zotero.Item, current: () => boolean): Promise<void> {
+    if (typeof this.views.utils.prematchReferences === "function") {
+      await this.views.utils.prematchReferences(refs, parent.libraryID).catch(() => undefined);
+    } else if (typeof this.views.utils.findFastMatch === "function") {
+      for (const ref of refs) { if (!ref._item || ref._item.deleted) ref._item = this.views.utils.findFastMatch(ref, parent.libraryID) ?? ref._item; }
+    }
+    if (this.disposed || !current() || this.refs !== refs) return;
+    for (const row of this.rows) {
+      const ref = (row as any).reference as ItemBaseInfo | undefined;
+      if (!ref || !row.isConnected || !ref._item || ref._item.deleted || row.querySelector(".reference-action")?.hasAttribute("aria-busy")) continue;
+      rememberProviderRetraction(this.providerRetractions, ref);
+      applyRowLibraryMatch(row, ref, parent, ref._item, this.views, this.providerRetractions);
+    }
+    if (this.filterMode === "unimported" || this.filterMode === "imported") this.filter();
+    this.toolbar.sync();
+    (this.body as any)._syncChrome?.();
+  }
+
+  public syncProviderRetractions() { for (const ref of this.refs) { if (ref.enriched) rememberProviderRetraction(this.providerRetractions, ref); } }
   public invalidateLibraryMatches() {
     if (this.disposed || !this.matchCurrent?.() || !this.body.isConnected) return;
     const parent = this.parent(); if (!parent || parent.deleted) return;
     this.matchGeneration++; this.matchQueue = []; this.matchedRows = new WeakSet();
+    for (const ref of this.refs) { if (ref._item?.deleted) ref._item = undefined; if (ref.enriched) rememberProviderRetraction(this.providerRetractions, ref); }
     for (const [index, row] of this.rows.entries()) {
-      if ((row as any).reference._item?.deleted) (row as any).reference._item = undefined;
       if (index < 8) this.queueLibraryMatch(row, parent, this.matchCurrent);
       else this.observer?.observe(row);
     }
@@ -240,9 +244,9 @@ export default class ReferenceCards {
   async render(refs: ItemBaseInfo[], current: () => boolean) {
     if (this.disposed) return;
     const parent = this.parent();
-    if (parent?.libraryID && typeof this.views.utils.warmLibraryIndex === "function") {
-      void this.views.utils.warmLibraryIndex(parent.libraryID);
-    }
+    const warmPromise = parent?.libraryID && typeof this.views.utils.warmLibraryIndex === "function"
+      ? this.views.utils.warmLibraryIndex(parent.libraryID)
+      : undefined;
     if (this.grid.dataset) this.grid.dataset.density = String(Zotero.Prefs.get(`${config.addonRef}.cardDensity`) || "standard");
     if (parent?.id && !this.migratedParents.has(parent.id) && String(parent.getField("extra") || "").includes("refnexus_record_")) {
       try { await BatchImporter.migrateLegacy(parent); this.migratedParents.add(parent.id); } catch (error) { ztoolkit.log("Batch journal migration failed", error); new ztoolkit.ProgressWindow(getString("cards-batch-storage-error")).createLine({ text: getString("cards-batch-storage-preserved"), type: "fail" }).show(); }
@@ -277,6 +281,11 @@ export default class ReferenceCards {
     if ((this.body.ownerDocument.defaultView as any).IntersectionObserver) this.observer = new (this.body.ownerDocument.defaultView as any).IntersectionObserver((entries: IntersectionObserverEntry[]) => {
       for (const entry of entries) if (entry.isIntersecting) { this.observer?.unobserve(entry.target); this.queueLibraryMatch(entry.target as HTMLElement, parent, current); }
       this.drainMatches();
+      if (warmPromise && parent) {
+        void warmPromise.then(() => {
+          if (!this.disposed && current() && this.refs === refs) void this.prematchAllRefs(refs, parent, current);
+        });
+      }
       this.toolbar.sync();
     }, { rootMargin: "80px" });
 
@@ -319,6 +328,11 @@ export default class ReferenceCards {
         else this.observer?.observe(row);
       }
       this.drainMatches();
+      if (warmPromise && parent) {
+        void warmPromise.then(() => {
+          if (!this.disposed && current() && this.refs === refs) void this.prematchAllRefs(refs, parent, current);
+        });
+      }
       this.toolbar.sync();
     }
   }

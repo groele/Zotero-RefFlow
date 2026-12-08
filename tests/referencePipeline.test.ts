@@ -2,7 +2,8 @@ import "./setup";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fetchPdfReferences } from "../src/modules/referenceSourceFetchers";
-import { performReferences } from "../src/modules/referencePipeline";
+import { sortReferences, performReferences } from "../src/modules/referencePipeline";
+import { extractReferenceYear } from "../src/modules/referenceSearch";
 
 function mockItem(id = 1) {
   const fields: Record<string, string> = { title: "Target Paper", DOI: "", url: "", date: "2024" };
@@ -209,4 +210,36 @@ test("performReferences clears stale cards on empty result and keeps previous on
   panel.references = [{ title: "Retained On Unavailable" }];
   await performReferences(views, panel, true, false, citeItem, undefined, createTask());
   assert.equal(panel.references.length, 1);
+});
+
+test("extractReferenceYear and Recency sort handle non-numeric years without NaN", async () => {
+  assert.equal(extractReferenceYear("May 2023"), 2023);
+  assert.equal(extractReferenceYear("2021 (online)"), 2021);
+  assert.equal(extractReferenceYear("n.d."), 0);
+  assert.equal(extractReferenceYear(undefined), 0);
+
+  const z: any = Zotero;
+  const savedGet = z.Prefs.get;
+  z.Prefs.get = (k: string) => (k.endsWith(".sortBy") ? "Recency" : savedGet?.(k));
+  try {
+    let rendered: any[] = [];
+    const panel: any = {
+      isConnected: true,
+      getAttribute: () => "1",
+      references: [
+        { title: "Unknown", year: "n.d." },
+        { title: "Alpha", year: "2021 (online)" },
+        { title: "May", year: "May 2023" },
+        { title: "Old", year: "1998" },
+      ],
+      _cards: {
+        render: async (list: any[]) => { rendered = list; },
+        updateStatus: () => {},
+      },
+    };
+    await sortReferences(panel);
+    assert.deepEqual(rendered.map((r) => r.title), ["May", "Alpha", "Old", "Unknown"]);
+  } finally {
+    z.Prefs.get = savedGet;
+  }
 });

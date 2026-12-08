@@ -85,4 +85,35 @@ describe("Reference text extraction", () => {
     assert.ok(refs[1].text.includes("spin-orbit"));
     assert.ok(refs[2].text.includes("https://doi.org/10.1234/sub-resource-identifier"));
   });
+
+  test("extracts unheaded Author-Year bibliography block", () => {
+    const refs = extractReferencesFromLines([
+      { page: 5, y: 700, x: 40, text: "Smith, J., & Doe, A. (2024). First unheaded citation title. Nature, 625, 10-20." },
+      { page: 5, y: 680, x: 40, text: "Brown, A. B. (2023). Second unheaded citation title. Science, 380(2), 100-110." },
+      { page: 5, y: 660, x: 40, text: "van der Waals, J. (2022). Third unheaded citation title. Phys. Rev. Lett., 128, 1-6." },
+    ]);
+    assert.equal(refs.length, 3);
+    assert.ok(refs[0].text.startsWith("Smith, J."));
+    assert.ok(refs[2].text.startsWith("van der Waals, J."));
+  });
+
+  test("rejects unheaded prose paragraphs containing in-text citations", () => {
+    const refs = extractReferencesFromLines([
+      { page: 1, y: 700, text: "Smith (2020) argued that the proposed optimization method works reliably across benchmarks." },
+      { page: 1, y: 660, text: "Jones (2021) noted that the baseline model suffers from high variance on small datasets." },
+      { page: 1, y: 620, text: "Lee (2022) concluded that regularization improves generalization in deep networks." },
+    ]);
+    assert.deepEqual(refs, []);
+  });
+
+  test("ignores isolated leading prose before an unheaded Author-Year bibliography block", () => {
+    const refs = extractReferencesFromLines([
+      { page: 1, y: 700, text: "Smith (2020) argued that this approach works well." },
+      { page: 6, y: 700, text: "Brown, A. (2023). First real reference title. Nature, 610, 12-18." },
+      { page: 6, y: 680, text: "Lee, K. (2022). Second real reference title. Science, 375, 22-29." },
+      { page: 6, y: 660, text: "Wang, L. (2021). Third real reference title. Cell, 184, 30-45." },
+    ]);
+    assert.equal(refs.length, 3);
+    assert.ok(refs[0].text.startsWith("Brown, A."));
+  });
 });

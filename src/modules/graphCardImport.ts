@@ -58,6 +58,11 @@ export async function handleGraphCardImport(
       if (result.cancelled) throw new Error(getString("cards-import-cancelled"));
       if (result.failedCount) throw new Error(importFailureText(result.failures[0]));
       if (info._item) info._itemID = info._item.id;
+      if (result.importedCount > 0 || result.existingCount > 0) {
+        for (const body of ctx.views.getPanes()) {
+          if (body.isConnected) (body as any)._cards?.invalidateLibraryMatches?.();
+        }
+      }
       popupWin.changeHeadline(getString("cards-import-complete"));
       popupWin.changeLine({ type: "success" });
       if (!ctx.isDisposed() && itemNode.isConnected && originsAtRender.join(",") === ctx.getItemIDs().join(",")) {

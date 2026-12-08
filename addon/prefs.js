@@ -69,6 +69,7 @@ pref("extensions.zotero.__addonRef__.tipUseNativeTheme", true);
 pref("extensions.zotero.__addonRef__.import.createSubCollection", true);
 pref("extensions.zotero.__addonRef__.import.createManifestNote", true);
 pref("extensions.zotero.__addonRef__.import.resolveMissingDOI", true);
+pref("extensions.zotero.__addonRef__.import.allowMetadataWithoutDOI", false);
 pref("extensions.zotero.__addonRef__.import.downloadOAOnSingle", false);
 pref("extensions.zotero.__addonRef__.import.autoTag", "");
 pref("extensions.zotero.__addonRef__.unpaywallEmail", "");

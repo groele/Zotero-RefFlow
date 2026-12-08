@@ -183,38 +183,68 @@ export class BatchImporter {
       const seen=new Map<string,Zotero.Item>();
       const failed=new Map<string,{reason:string;code?:ImportErrorCode}>();
       const downloads=new Map<number,{url:string;item:Zotero.Item}>();
+      const preResolved=new Map<string,{metadata?:any;error?:any}>();
+      const pendingResolve:Array<{ref:ItemBaseInfo;identity:string}>=[];
+      const queuedIdentities=new Set<string>();
+      for(const ref of refs){
+        const id=workIdentity(ref);
+        if(queuedIdentities.has(id))continue;
+        queuedIdentities.add(id);
+        if(!this.utils.findFastMatch?.(ref,parent.libraryID))pendingResolve.push({ref,identity:id});
+      }
+      if(pendingResolve.length){
+        let cursor=0,resolvedDone=0;
+        const workerCount=Math.min(3,pendingResolve.length);
+        const preWorker=async()=>{
+          while(cursor<pendingResolve.length){
+            this.checkStopped(options.signal);
+            const entry=pendingResolve[cursor++];
+            const ref=entry.ref;
+            let doi=CitationVerifier.normalizeDOI(ref.identifiers?.DOI);
+            try{
+              if(!doi&&options.resolveMissingDOI&&(ref.title||ref.text)?.trim()){
+                const queryTitle=(ref.title||ref.text)!.trim();
+                if(queryTitle.length>=6){
+                  try{
+                    const resolved=await this.utils.API?.resolveWork(queryTitle,ref.authors?.[0],ref.year,options.signal);
+                    const resolvedDoi=resolved?.doi||(resolved as any)?.DOI;
+                    if(resolvedDoi){ref.identifiers=ref.identifiers||{};ref.identifiers.DOI=resolvedDoi;if(resolved&&!ref.oaUrl&&resolved.oaUrl)ref.oaUrl=resolved.oaUrl;doi=CitationVerifier.normalizeDOI(resolvedDoi);}
+                  }catch(e:any){if(e?.name==='AbortError'||options.signal?.aborted)throw e;}
+                }
+              }
+              this.checkStopped(options.signal);
+              if(doi){
+                const metadata=await this.translatedMetadata(doi,options.translatorTimeoutMs??20000,options.signal);
+                preResolved.set(entry.identity,{metadata});
+              }else{preResolved.set(entry.identity,{});}
+            }catch(error:any){if(error?.name==='AbortError'||options.signal?.aborted)throw error;preResolved.set(entry.identity,{error});}
+            resolvedDone++;
+            progress.changeLine({text:`${resolvedDone} / ${pendingResolve.length} · ${doi||'metadata'}`,progress:50*resolvedDone/Math.max(1,pendingResolve.length)});
+          }
+        };
+        await Promise.all(Array.from({length:workerCount},()=>preWorker()));
+      }
       for(let index=0;index<refs.length;index++) {
         this.checkStopped(options.signal);
         const ref=refs[index];let doi=CitationVerifier.normalizeDOI(ref.identifiers?.DOI);
         const identity=workIdentity(ref);
-        progress.changeLine({text:`${index+1} / ${refs.length}`,progress:100*(index+1)/Math.max(1,refs.length)});
+        progress.changeLine({text:`${index+1} / ${refs.length}`,progress:50+50*(index+1)/Math.max(1,refs.length)});
         try {
           if(failed.has(identity)){const failure=failed.get(identity)!;throw failure.code?new ImportError(failure.code,failure.reason):new Error(failure.reason);}
           await validateDestination();
           let item=seen.get(identity) || await this.utils.searchLibraryItem({...ref,_item:undefined},parent.libraryID);
           let isNew=!item;
           if(!item) {
-            if(!doi && options.resolveMissingDOI && (ref.title || ref.text)?.trim()) {
-              const queryTitle = (ref.title || ref.text)!.trim();
-              if (queryTitle.length >= 6) {
-                try {
-                  const resolved = await this.utils.API?.resolveWork(queryTitle, ref.authors?.[0], ref.year, options.signal);
-                  const resolvedDoi = resolved?.doi || (resolved as any)?.DOI;
-                  if (resolvedDoi) {
-                    ref.identifiers = ref.identifiers || {};
-                    ref.identifiers.DOI = resolvedDoi;
-                    if (resolved && !ref.oaUrl && resolved.oaUrl) ref.oaUrl = resolved.oaUrl;
-                    doi = CitationVerifier.normalizeDOI(resolvedDoi);
-                  }
-                } catch (e: any) {
-                  if (e?.name === 'AbortError' || options.signal?.aborted) throw e;
-                }
-              }
+            const pre=preResolved.get(identity);
+            if(pre?.error)throw pre.error;
+            if(!doi&&options.resolveMissingDOI&&!pre&&(ref.title||ref.text)?.trim()){
+              const queryTitle=(ref.title||ref.text)!.trim();
+              if(queryTitle.length>=6){try{const resolved=await this.utils.API?.resolveWork(queryTitle,ref.authors?.[0],ref.year,options.signal);const resolvedDoi=resolved?.doi||(resolved as any)?.DOI;if(resolvedDoi){ref.identifiers=ref.identifiers||{};ref.identifiers.DOI=resolvedDoi;if(resolved&&!ref.oaUrl&&resolved.oaUrl)ref.oaUrl=resolved.oaUrl;doi=CitationVerifier.normalizeDOI(resolvedDoi);}}catch(e:any){if(e?.name==='AbortError'||options.signal?.aborted)throw e;}}
             }
             if(!doi&&!options.allowMetadataWithoutDOI)throw new ImportError('no-doi','No DOI available; this reference was not imported. Add its identifier in Zotero manually');
             if(!doi&&!(ref.title||ref.text)?.trim())throw new Error('Reference has no usable metadata');
             progress.changeLine({text:`${index+1} / ${refs.length} · DOI: ${doi||'metadata'}`});
-            const metadata=doi?await this.translatedMetadata(doi,options.translatorTimeoutMs??20000,options.signal):undefined;
+            const metadata=pre?.metadata??(doi?await this.translatedMetadata(doi,options.translatorTimeoutMs??20000,options.signal):undefined);
             this.checkStopped(options.signal);
             item=this.makeItem(ref,metadata,parent.libraryID);
           }

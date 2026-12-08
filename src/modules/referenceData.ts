@@ -23,7 +23,7 @@ export function referenceData(value: ItemBaseInfo): ItemBaseInfo {
   if (Array.isArray(result.mentionContexts)) {
     const contexts = result.mentionContexts
       .filter((c) => c && typeof c === "object" && Number.isSafeInteger(c.page) && c.page >= 1 && typeof c.snippet === "string" && c.snippet.trim().length > 0)
-      .slice(0, 5)
+      .slice(0, 30)
       .map((c) => ({
         page: c.page,
         ...(typeof c.y === "number" && Number.isFinite(c.y) ? { y: c.y } : {}),

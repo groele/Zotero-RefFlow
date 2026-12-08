@@ -78,4 +78,15 @@ describe("Western Citation Styles & Identifier Detection", () => {
     const ids2 = ReferenceParser.getIdentifiers(textISBN) as any;
     assert.equal(ids2.ISBN, "9780262035613");
   });
+
+  test("ReferenceParser.parseRefText preserves venue names with year/digits and strips vol/pp suffixes", () => {
+    const iccv = ReferenceParser.parseRefText(`[1] K. He et al., "Masked Autoencoders Are Scalable Vision Learners," ICCV 2023, pp. 100-110.`);
+    assert.equal(iccv.publicationVenue, "ICCV 2023");
+
+    const tpami = ReferenceParser.parseRefText(`[2] A. Author, "Deep Residual Learning," IEEE Trans. Pattern Anal. Mach. Intell., vol. 44, no. 2, pp. 100-110, 2022.`);
+    assert.equal(tpami.publicationVenue, "IEEE Trans. Pattern Anal. Mach. Intell.");
+
+    const j3d = ReferenceParser.parseRefText(`[3] B. Author, "Point Cloud Registration," Journal of 3D Imaging, 12(3):45-56, 2021.`);
+    assert.equal(j3d.publicationVenue, "Journal of 3D Imaging");
+  });
 });

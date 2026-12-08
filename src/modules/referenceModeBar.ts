@@ -26,6 +26,7 @@ export class ReferenceModeBar {
   private insightsBtn?: HTMLButtonElement;
   private enrichBtn?: HTMLButtonElement;
   private enriching = false;
+  private enrichController?: AbortController;
 
   constructor(private host: ReferenceModeBarHost) {
     const doc = host.body?.ownerDocument;
@@ -96,6 +97,19 @@ export class ReferenceModeBar {
     this.sync();
   }
 
+  public isEnriching(): boolean {
+    return this.enriching;
+  }
+
+  public cancelEnrich(): void {
+    this.enrichController?.abort();
+    this.enrichController = undefined;
+    if (this.enriching) {
+      this.enriching = false;
+      this.sync();
+    }
+  }
+
   public async runEnrich(): Promise<void> {
     if (this.enriching || this.host.views.isDisposed() || !this.host.body.isConnected) return;
     const refs: ItemBaseInfo[] = (this.host.body as any).references || [];
@@ -103,21 +117,25 @@ export class ReferenceModeBar {
     const itemID = Number(this.host.body.getAttribute("data-refflow-item-id"));
     const parent = itemID ? (Zotero.Items?.get?.(itemID) as Zotero.Item | undefined) : undefined;
     const label = this.host.body.querySelector<HTMLElement>("#reference-num");
+    const cancelBtn = this.host.body.querySelector<HTMLElement>("#refflow-cancel");
 
+    this.enrichController?.abort();
+    const controller = new AbortController();
+    this.enrichController = controller;
     this.enriching = true;
     this.sync();
+    if (cancelBtn) cancelBtn.hidden = false;
     if (label) label.textContent = getString("enrich-running") || "Enriching metadata…";
     try {
-      const controller = new AbortController();
       const res = await enrichReferencesMetadata(this.host.views, parent, refs, {
         signal: controller.signal,
         onProgress: (done, total) => {
-          if (label && this.host.body.isConnected) {
+          if (!controller.signal.aborted && label && this.host.body.isConnected) {
             label.textContent = `${getString("enrich-running") || "Enriching…"} (${done}/${total})`;
           }
         },
       });
-      if (!this.host.views.isDisposed() && this.host.body.isConnected && Number(this.host.body.getAttribute("data-refflow-item-id")) === itemID) {
+      if (!controller.signal.aborted && !this.host.views.isDisposed() && this.host.body.isConnected && Number(this.host.body.getAttribute("data-refflow-item-id")) === itemID) {
         await this.host.onEnriched();
         if (label) {
           label.textContent = getString("enrich-done-summary", {
@@ -126,10 +144,18 @@ export class ReferenceModeBar {
         }
       }
     } catch (err) {
-      ztoolkit.log("Metadata enrichment failed", err);
+      if (!controller.signal.aborted) ztoolkit.log("Metadata enrichment failed", err);
     } finally {
-      this.enriching = false;
+      if (this.enrichController === controller) {
+        this.enrichController = undefined;
+        this.enriching = false;
+      }
       this.sync();
+      if (cancelBtn) {
+        const busy = this.host.body.hasAttribute("aria-busy");
+        const pending = Boolean(this.host.views.getPendingImports().get(this.host.body)?.get(itemID));
+        cancelBtn.hidden = !busy && !pending && !this.enriching;
+      }
     }
   }
 
@@ -243,8 +269,9 @@ export function mountReferenceSidebarChrome(
     resetPane,
     toggleInsights: () => insights.toggle(),
     isInsightsOpen: () => insights.isOpen(),
-    onEnriched: async () => {
+      onEnriched: async () => {
       await views.sortReferences(body);
+      (body as any)._cards?.syncProviderRetractions?.();
       (body as any)._cards?.invalidateLibraryMatches?.();
       (body as any)._syncChrome?.();
     },
@@ -268,4 +295,6 @@ export function mountReferenceSidebarChrome(
     insights.sync((body as any).references || []);
   };
   (body as any)._runEnrich = () => modeBar.runEnrich();
+  (body as any)._cancelEnrich = () => modeBar.cancelEnrich();
+  (body as any)._isEnriching = () => modeBar.isEnriching();
 }

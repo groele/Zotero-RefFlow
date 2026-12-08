@@ -44,9 +44,9 @@ function recordMention(
   if (Number.isSafeInteger(page) && page! >= 1 && !entry.pages.includes(page!) && entry.pages.length < 30) {
     entry.pages.push(page!);
   }
-  if (entry.contexts.length < 5) {
+  if (entry.contexts.length < 30) {
     const ctx = buildMentionSnippet(bodyLines, lineIdx, matchOffset);
-    if (ctx && !entry.contexts.some((c) => c.page === ctx.page && c.snippet === ctx.snippet)) {
+    if (ctx && !entry.contexts.some((c) => c.page === ctx.page && c.y === ctx.y && c.snippet === ctx.snippet)) {
       entry.contexts.push(ctx);
     }
   }
@@ -144,6 +144,58 @@ export function countInTextMentions(
 }
 
 /**
+ * Builds a concise PDF find query (e.g. "[12]" or "Author, 2024") to highlight the in-text mention.
+ */
+export function buildCitationHighlightQuery(ref: ItemBaseInfo, snippet?: string): string | undefined {
+  const num = Number(ref?.number);
+  if (Number.isSafeInteger(num) && num > 0) {
+    if (snippet && snippet.includes(`［${num}］`)) return `［${num}］`;
+    return `[${num}]`;
+  }
+  const year = String(ref?.year || "").match(/\b(19|20)\d{2}\b/)?.[0];
+  const surname = extractSurname(ref?.authors?.[0] || "");
+  if (surname.length >= 3 && year) {
+    if (snippet) {
+      const m = snippet.match(new RegExp(`\\b${escapeRegExp(surname)}(?:\\s+et\\s+al\\.?|\\s+(?:&|and)\\s+[A-Z][a-zA-Z-]+)?[\\s,(]{1,6}${year}[a-z]?\\b`, "i"));
+      if (m?.[0]) return m[0];
+    }
+    return `${surname}, ${year}`;
+  }
+  return surname.length >= 3 ? surname : undefined;
+}
+
+function highlightPdfCitation(reader: any, query?: string): void {
+  const text = String(query || "").trim();
+  if (!text || !reader) return;
+  try {
+    const pdfApp =
+      reader._internalReader?._primaryView?._iframeWindow?.PDFViewerApplication ||
+      reader._iframeWindow?.PDFViewerApplication;
+    if (pdfApp?.findBar) {
+      if (pdfApp.findBar.findField) pdfApp.findBar.findField.value = text;
+      if (typeof pdfApp.findBar.dispatchEvent === "function") {
+        pdfApp.findBar.dispatchEvent("");
+        return;
+      }
+    }
+    if (typeof pdfApp?.eventBus?.dispatch === "function") {
+      pdfApp.eventBus.dispatch("find", {
+        source: pdfApp.findBar || pdfApp,
+        type: "",
+        query: text,
+        caseSensitive: false,
+        entireWord: false,
+        highlightAll: true,
+        findPrevious: false,
+      });
+      return;
+    }
+    if (typeof reader.find === "function") reader.find(text);
+    else if (typeof reader._internalReader?.find === "function") reader._internalReader.find(text);
+  } catch { /* ignore reader find errors */ }
+}
+
+/**
  * Navigates the active or associated Zotero PDF Reader to a specific page (and optional coordinates).
  */
 export async function navigateToPdfPage(
@@ -151,7 +203,7 @@ export async function navigateToPdfPage(
   parent: Zotero.Item | undefined,
   page: number,
   win: Window = window,
-  coords?: { x?: number; y?: number },
+  coords?: { x?: number; y?: number; highlightQuery?: string },
 ): Promise<boolean> {
   if (!Number.isSafeInteger(page) || page < 1 || !parent) return false;
 
@@ -188,15 +240,18 @@ export async function navigateToPdfPage(
         ? [null, { name: "XYZ" }, Number.isFinite(Number(coords?.x)) ? Number(coords?.x) : null, Number(coords?.y) + 24, null]
         : undefined;
       pdfViewer.scrollPageIntoView({ pageNumber: page, ...(destArray ? { destArray } : {}) });
+      highlightPdfCitation(reader, coords?.highlightQuery);
       return true;
     }
 
     if (typeof reader.navigate === "function") {
       await reader.navigate({ pageIndex });
+      highlightPdfCitation(reader, coords?.highlightQuery);
       return true;
     }
     if (typeof reader._internalReader?.navigate === "function") {
       await reader._internalReader.navigate({ pageIndex });
+      highlightPdfCitation(reader, coords?.highlightQuery);
       return true;
     }
   } catch (error) {

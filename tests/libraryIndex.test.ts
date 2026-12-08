@@ -285,3 +285,43 @@ test("BatchImporter backfills missing DOI on reused item and falls back to Extra
     (BatchImporter as any)._utils = oldUtils;
   }
 });
+
+test("LibraryMatchIndex.warmLibrary uses lightweight SQL and hydrates matched items on demand", async () => {
+  const z: any = Zotero;
+  const savedDB = z.DB;
+  const savedItems = z.Items;
+  const getAsyncCalls: number[][] = [];
+  const item101 = makeLibItem({ id: 101, title: "Lightweight SQL Paper One", doi: "10.1000/sql-101", date: "2024", creators: [{ lastName: "Lin" }] });
+  const item102 = makeLibItem({ id: 102, title: "Unmatched Library Entry Two", extra: "DOI: 10.1000/sql-102", date: "2023" });
+
+  z.DB = {
+    queryAsync: async () => [
+      { itemID: 101, doi: "10.1000/sql-101", extra: "", title: "Lightweight SQL Paper One" },
+      { itemID: 102, doi: "", extra: "DOI: 10.1000/sql-102", title: "Unmatched Library Entry Two" },
+    ],
+  };
+  z.Items = {
+    get: () => undefined,
+    getAsync: async (ids: number[]) => {
+      getAsyncCalls.push([...ids]);
+      return ids.map((id) => (id === 101 ? item101 : id === 102 ? item102 : undefined)).filter(Boolean);
+    },
+  };
+
+  try {
+    const idx = new LibraryMatchIndex();
+    await idx.warmLibrary(1);
+    assert.equal(idx.isWarmed(1), true);
+    assert.equal(getAsyncCalls.length, 0);
+
+    const refHit: any = { title: "Lightweight SQL Paper One", identifiers: { DOI: "10.1000/sql-101" } };
+    const refMiss: any = { title: "Completely Absent Reference", identifiers: { DOI: "10.9999/none" } };
+    const matched = await idx.matchReferences([refHit, refMiss], 1);
+    assert.equal(matched.get(refHit), item101);
+    assert.equal(matched.get(refMiss), undefined);
+    assert.deepEqual(getAsyncCalls, [[101]]);
+  } finally {
+    z.DB = savedDB;
+    z.Items = savedItems;
+  }
+});

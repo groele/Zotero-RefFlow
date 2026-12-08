@@ -23,6 +23,7 @@ import {
 } from "./referenceSourceFetchers";
 import { dispatchReferenceRefresh } from "./referenceRefreshDispatcher";
 import { renderLoadingSkeleton } from "./referenceReadyState";
+import { extractReferenceYear } from "./referenceSearch";
 import Views from "./views";
 
 export function getPanelItem(views: Views, panel: Element): Zotero.Item | undefined {
@@ -186,7 +187,7 @@ export async function sortReferences(panel: HTMLElement): Promise<void> {
   const refs: ItemBaseInfo[] = (panel as any).references || [];
   const displayed = [...refs];
   const sort = Zotero.Prefs.get(`${config.addonRef}.sortBy`);
-  if (sort === "Recency") displayed.sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
+  if (sort === "Recency") displayed.sort((a, b) => extractReferenceYear(b.year) - extractReferenceYear(a.year));
   if (sort === "Cited Count") displayed.sort((a, b) => Number(b.citationCount || 0) - Number(a.citationCount || 0));
   if (sort === "Mentions") displayed.sort((a, b) => Number(b.mentionCount || 0) - Number(a.mentionCount || 0));
   if (sort === "Unimported") displayed.sort((a, b) => Number(Boolean(a._item)) - Number(Boolean(b._item)));

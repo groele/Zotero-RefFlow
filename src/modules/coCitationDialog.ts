@@ -291,6 +291,11 @@ export async function openCoCitationDialog(
         autoTag: String(Zotero.Prefs.get(`${config.addonRef}.import.autoTag`) || "").trim() || undefined,
       });
       statusLine.textContent = importSummaryText(res);
+      if (res.importedCount > 0 || res.existingCount > 0) {
+        for (const body of views.getPanes()) {
+          if (body.isConnected) (body as any)._cards?.invalidateLibraryMatches?.();
+        }
+      }
       renderRows();
     } catch (err: any) {
       statusLine.textContent = String(err?.message || err);

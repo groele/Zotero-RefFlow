@@ -3,9 +3,18 @@
   "maxSourceLines": 360,
   "capturedAt": "2026-11-06",
   "debtCleared": true,
-  "note": "RefFlow source architecture fully compliant with §5.9. All 108 source files in src/ strictly <= 360 lines. Historical debt cleared; baseline freeze table is now empty.",
-  "lastReleasedVersion": "17.3.1",
+  "note": "RefFlow source architecture fully compliant with §5.9. All 109 source files in src/ strictly <= 360 lines. Historical debt cleared; baseline freeze table is now empty.",
+  "lastReleasedVersion": "17.4.0",
   "splitHistory": [
+    {
+      "version": "17.4.0",
+      "date": "2026-12-08",
+      "resolved": [
+        "Extraction & Enrichment: Enhanced PDF reference extraction, western citation parsing, and non-destructive metadata enrichment with OpenAlex/Semantic Scholar fallback",
+        "Closed-Loop Import & Sync: Added concurrent pre-resolution in BatchImporter, strengthened LibraryMatchIndex matching/backfill, and improved closed-loop sidebar/reader synchronization and rollback handling",
+        "Architecture & Testing: Extracted src/modules/referenceAnalytics.ts (<= 360 lines) from referenceInsights.ts and added closedLoopIntegration.test.ts plus expanded unit test coverage"
+      ]
+    },
     {
       "version": "17.3.1",
       "date": "2026-12-07",

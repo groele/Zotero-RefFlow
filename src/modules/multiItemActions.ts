@@ -25,7 +25,7 @@ function getSelectedRegularItems(win: Window): Zotero.Item[] {
   return out;
 }
 
-async function loadOrFetchReferences(
+export async function loadOrFetchReferences(
   views: Views,
   item: Zotero.Item,
   signal: AbortSignal,
@@ -38,9 +38,9 @@ async function loadOrFetchReferences(
   const cached = await readPaneCachedReferences(views, item, "Auto", undefined, task as any);
   if (cached?.references?.length) return cached.references;
   const result = await smartReferences(views, item, undefined, task as any, true, false, label, false);
-  if (result?.references?.length && views.storage) {
+  if (result?.references?.length && views.storage && views.mayPersist(result)) {
     const sig = await buildRetrievalSignature(views, item, "Auto", undefined);
-    await views.storage.set(item, "auto", cacheReferenceResult(result, sig));
+    await views.storage.set(item, "References-Auto", cacheReferenceResult(result, sig));
   }
   return result?.references || [];
 }
@@ -94,6 +94,19 @@ async function runBatchPrefetch(views: Views, win: Window): Promise<void> {
       progress: 100,
       type: failed ? "fail" : "success",
     });
+    if (loaded > 0 && !views.isDisposed() && !win.closed) {
+      const prefetchedIDs = new Set(items.map((it) => it.id));
+      for (const body of views.getPanes()) {
+        if (!body.isConnected || body.hasAttribute("aria-busy")) continue;
+        if ((body as any).references?.length) continue;
+        const paneItemID = Number(body.getAttribute("data-refflow-item-id"));
+        if (!prefetchedIDs.has(paneItemID)) continue;
+        const paneItem = Zotero.Items?.get?.(paneItemID) as Zotero.Item | undefined;
+        if (paneItem?.isRegularItem?.() && !paneItem.deleted) {
+          void views.refreshReferences(body as any, false, false, false, paneItem);
+        }
+      }
+    }
   } finally {
     progress.startCloseTimer(4000);
   }

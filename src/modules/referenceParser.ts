@@ -59,6 +59,22 @@ export class ReferenceParser {
     }
   }
 
+  private static extractPublicationVenue(afterTitle: string): string | undefined {
+    let raw = String(afterTitle || "")
+      .replace(/^[\s.,:;]+/, "")
+      .replace(/^in(?:\s*:|\s+)(?=(?:proceedings|proc\.|conf|iccv|cvpr|eccv|neurips|icml|iclr|acl|emnlp|aaai|ijcai|ieee|acm|springer|lecture|advances))/i, "")
+      .trim();
+    if (!raw) return undefined;
+    raw = raw.replace(/(?:,?\s*(?:doi|https?:\/\/|arxiv|pmid|pmcid|isbn)\s*:?[\s\S]*)$/i, "").trim();
+    raw = raw.replace(/,?\s*\b(?:vol(?:ume)?|no|issue|pp?|pages?|ch(?:apter)?|ed(?:s|ition)?)\.?\s*\d+[\s\S]*$/i, "").trim();
+    raw = raw.replace(/,?\s*\b\d{1,4}\s*(?:\(\d{1,4}\))?\s*:\s*\d+[\s\S]*$/, "").trim();
+    raw = raw.replace(/,\s*(?:18|19|20)\d{2}[a-z]?(?:\s*[-–—]\s*\d{2,4})?[\s.,;]*$/i, "").trim();
+    raw = raw.replace(/[,;:\s]+$/, "").trim();
+    if (!/\.\s/.test(raw)) raw = raw.replace(/\.+$/, "").trim();
+    if (!raw || /^(?:18|19|20)\d{2}[a-z]?$/i.test(raw)) return undefined;
+    return raw;
+  }
+
   public static parseRefText(text: string): { year?: string; authors?: string[]; title: string; publicationVenue?: string } {
     try {
       text = text.replace(/^\[\d+?\]/, "");
@@ -103,13 +119,9 @@ export class ReferenceParser {
       let splitByTitle = text.split(titleMatch);
       let authorInfo = splitByTitle[0]?.trim() || "";
 
-      let publicationVenue: string | undefined = undefined;
-      if (splitByTitle[1]) {
-        const venueMatch = splitByTitle[1].match(/[^.\s].+[^\.]/);
-        if (venueMatch) {
-          publicationVenue = venueMatch[0].split(/[,\d]/)[0].trim();
-        }
-      }
+      const publicationVenue = splitByTitle[1]
+        ? this.extractPublicationVenue(splitByTitle[1])
+        : undefined;
 
       if (authorInfo.indexOf("et al.") != -1) {
         authorInfo = authorInfo.split("et al.")[0] + "et al.";
