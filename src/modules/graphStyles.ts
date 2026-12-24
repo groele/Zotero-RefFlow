@@ -58,7 +58,7 @@ export function addGraphStyles(doc: Document): void {
         }
       `
       + (Zotero.isMac ? "" : `
-      #${config.addonRef}-show-hide-graph-view .toolbarbutton-icon {
+      .refflow-graph-toggle .toolbarbutton-icon {
         width: 16px;
         height: 16px;
       }

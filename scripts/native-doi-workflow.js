@@ -122,7 +122,7 @@ await test('batch menu captures selected rows, target and reports completion wit
  const body=await select(),refs=[ref('10.1234/native-menu-a'),ref('10.1234/native-menu-b')];body.references=refs;await body._cards.render(refs,()=>true);
  const original=views.refreshReferences;let refreshes=0;views.refreshReferences=async()=>{refreshes++;};
  try{const rows=body.querySelectorAll('.reference-item');rows[0].dispatchEvent(new window.MouseEvent('click',{bubbles:true}));body._cards.menu();
-  const menu=window.document.querySelector('menupopup[data-refflow-menu=references]');const action=[...menu.children].find(node=>/选中|selected|selezionat/i.test(node.getAttribute('label')||''));check(action,'Selected import command missing');action.dispatchEvent(new window.Event('command'));menu.hidePopup();
+  const menu=window.document.querySelector('menupopup[data-refflow-menu=references]');const action=menu.querySelector('menuitem[data-refflow-quick-action="import-selected"]');check(action,'Selected import command missing');action.dispatchEvent(new window.Event('command'));menu.hidePopup();
   await wait(()=>refs[0]._item);await wait(()=>!views.importJobs.size);check(!refs[1]._item&&c.calls()===1&&refreshes===0,'Batch selection or no-refetch contract broken');return {imported:1,unselected:0,refreshes};
  }finally{views.refreshReferences=original;}
 }));

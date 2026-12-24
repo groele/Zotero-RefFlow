@@ -6,14 +6,18 @@ import { readPaneCachedReferences } from "./referenceSourceFetchers";
 import { formatReferenceNumber } from "./referenceCardBadges";
 import { importSummaryText, importErrorText } from "./importErrors";
 
-function findActivePaneBodyForItem(views: Views, parentID: number, hostDoc?: Document): HTMLElement | undefined {
-  let fallback: HTMLElement | undefined;
+import { readerContext, readerWindow } from "./libraryView";
+
+function findActivePaneBodyForItem(views: Views, parentID: number, hostDoc: Document, tabID?: string): HTMLElement | undefined {
+  const context = readerContext(hostDoc, tabID);
   for (const body of views.getPanes()) {
-    if (!body.isConnected || Number(body.getAttribute("data-refflow-item-id")) !== parentID) continue;
-    if (hostDoc && body.ownerDocument === hostDoc) return body;
-    fallback ??= body;
+    if (body.ownerDocument !== hostDoc || !body.isConnected || Number(body.getAttribute("data-refflow-item-id")) !== parentID) continue;
+    if (context?.contains(body)) return body;
   }
-  return fallback;
+}
+
+function isCurrentReader(win: Window, tabID?: string): boolean {
+  return !win.closed && (!tabID || (win as any).Zotero_Tabs?.selectedID === tabID);
 }
 
 function invalidateOpenPanesForItem(views: Views, parentID: number): void {
@@ -29,7 +33,7 @@ function openRefFlowSidebarTab(hostDoc?: Document): void {
   const contextInner = hostDoc.getElementById("zotero-context-pane-inner") as any;
   if (contextInner && contextInner.collapsed) contextInner.collapsed = false;
   const sidenavBtn = hostDoc.querySelector<HTMLElement>(
-    `#zotero-context-pane-sidenav [data-pane$="-${config.addonRef}-references"], #zotero-view-item-sidenav [data-pane$="-${config.addonRef}-references"]`,
+    `#zotero-context-pane-sidenav [data-pane$="-${config.addonRef}-references"]`,
   );
   sidenavBtn?.click?.();
 }
@@ -38,14 +42,11 @@ function looksLikeCitationSelection(text: string): boolean {
   return /\[\s*\d+(?:\s*[-–,\s]+\d+)*\s*\]|\([A-Z][^()]{1,60}(?:18|19|20)\d{2}[a-z]?\)/.test(text);
 }
 
-async function resolveReferencesForParent(views: Views, parent: Zotero.Item, reader?: any): Promise<ItemBaseInfo[]> {
-  for (const body of views.getPanes()) {
-    if (body.isConnected && Number(body.getAttribute("data-refflow-item-id")) === parent.id) {
-      const loaded = (body as any).references as ItemBaseInfo[] | undefined;
-      if (loaded?.length && (body.getAttribute("data-refflow-result-type") || "References") === "References") {
-        return loaded;
-      }
-    }
+async function resolveReferencesForParent(views: Views, parent: Zotero.Item, hostWin: Window, reader?: any): Promise<ItemBaseInfo[]> {
+  const body = findActivePaneBodyForItem(views, parent.id, hostWin.document, reader?.tabID);
+  const loaded = (body as any)?.references as ItemBaseInfo[] | undefined;
+  if (body && loaded?.length && (body.getAttribute("data-refflow-result-type") || "References") === "References") {
+    return loaded;
   }
   const controller = new AbortController();
   const cached = await readPaneCachedReferences(
@@ -58,10 +59,10 @@ async function resolveReferencesForParent(views: Views, parent: Zotero.Item, rea
   return cached?.references || [];
 }
 
-function focusReferenceInSidebar(views: Views, parent: Zotero.Item, ref: ItemBaseInfo, hostWin?: Window): void {
-  const hostDoc = hostWin?.document;
+function focusReferenceInSidebar(views: Views, parent: Zotero.Item, ref: ItemBaseInfo, hostWin: Window, tabID?: string): void {
+  const hostDoc = hostWin.document;
   openRefFlowSidebarTab(hostDoc);
-  const body = findActivePaneBodyForItem(views, parent.id, hostDoc);
+  const body = findActivePaneBodyForItem(views, parent.id, hostDoc, tabID);
   if (!body) return;
   const cards = (body as any)._cards;
   if (typeof cards?.focusReference === "function") {
@@ -87,6 +88,7 @@ function renderPopupMatches(
   parent: Zotero.Item,
   views: Views,
   hostWin: Window,
+  tabID?: string,
 ): void {
   container.replaceChildren();
   const header = doc.createElement("div");
@@ -124,7 +126,7 @@ function renderPopupMatches(
     const locateBtn = mkBtn(getString("reader-popup-locate") || "Locate in Sidebar");
     locateBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      focusReferenceInSidebar(views, parent, ref, hostWin);
+      if (isCurrentReader(hostWin, tabID)) focusReferenceInSidebar(views, parent, ref, hostWin, tabID);
     });
     actions.append(locateBtn);
 
@@ -137,6 +139,7 @@ function renderPopupMatches(
       importBtn.disabled = true;
       try {
         const found = ref._item || (await views.utils.searchLibraryItem({ ...ref, _item: undefined }, parent.libraryID));
+        if (views.isDisposed() || !container.isConnected || !isCurrentReader(hostWin, tabID)) return;
         if (found) {
           ref._item = found;
           await views.utils.selectItemInLibrary(found, hostWin);
@@ -145,6 +148,7 @@ function renderPopupMatches(
           importBtn.textContent = "…";
           const collections = views.utils.importCollections(parent, hostWin);
           const res = await views.importReferences(parent, [ref], {
+            owner: findActivePaneBodyForItem(views, parent.id, hostWin.document, tabID) ?? container,
             collections,
             downloadOA: Boolean(Zotero.Prefs.get(`${config.addonRef}.import.downloadOAOnSingle`)),
             createSubCollection: false,
@@ -198,16 +202,17 @@ function renderEmptyCachePrompt(
     btn.disabled = true;
     btn.textContent = "…";
     try {
-      openRefFlowSidebarTab(hostWin?.document);
-      const body = findActivePaneBodyForItem(views, parent.id, hostWin?.document);
-      if (body && typeof views.refreshReferences === "function") {
-        await views.refreshReferences(body as any, false, false, false, parent);
+      if (!isCurrentReader(hostWin, reader?.tabID)) return;
+      openRefFlowSidebarTab(hostWin.document);
+      const body = findActivePaneBodyForItem(views, parent.id, hostWin.document, reader?.tabID);
+      if (body && !body.hasAttribute?.("aria-busy") && typeof views.refreshReferences === "function") {
+        await views.refreshReferences(body as any, false, false, false, parent, reader);
       }
       if (views.isDisposed() || !container.isConnected) return;
-      const refs = await resolveReferencesForParent(views, parent, reader);
+      const refs = await resolveReferencesForParent(views, parent, hostWin, reader);
       const matches = refs.length ? matchSelectionToReferences(selectedText, refs, 3) : [];
       if (matches.length) {
-        renderPopupMatches(doc, container, matches, parent, views, hostWin);
+        renderPopupMatches(doc, container, matches, parent, views, hostWin, reader?.tabID);
       } else {
         btn.textContent = getString("reader-popup-extract") || "Extract References";
         btn.disabled = false;
@@ -241,15 +246,16 @@ export function registerReaderCitationPopup(views: Views): () => void {
       const parent = attachment?.isAttachment?.() ? attachment.parentItem : attachment;
       if (!parent || !parent.isRegularItem?.() || parent.deleted) return;
 
-      const hostWin: Window = (Zotero.getMainWindows?.() || [])[0] || doc.defaultView || window;
+      const hostWin = readerWindow(reader, doc);
+      if (!hostWin) return;
       const wrapper = doc.createElement("div");
       wrapper.className = "refflow-reader-selection-card";
       wrapper.style.cssText = "margin-top:6px;padding-top:6px;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent);max-width:300px;font-family:system-ui,'Segoe UI','Microsoft YaHei UI',sans-serif;";
       wrapper.hidden = true;
       append(wrapper);
 
-      void resolveReferencesForParent(views, parent, reader).then(async (refs) => {
-        if (views.isDisposed() || !wrapper.isConnected) return;
+      void resolveReferencesForParent(views, parent, hostWin, reader).then(async (refs) => {
+        if (views.isDisposed() || !wrapper.isConnected || !isCurrentReader(hostWin, reader?.tabID)) return;
         if (!refs.length) {
           if (looksLikeCitationSelection(selectedText)) {
             wrapper.hidden = false;
@@ -264,10 +270,10 @@ export function registerReaderCitationPopup(views: Views): () => void {
             m._item = await views.utils.searchLibraryItem({ ...m, _item: undefined }, parent.libraryID).catch(() => undefined);
           }
         }
-        if (views.isDisposed() || !wrapper.isConnected) return;
+        if (views.isDisposed() || !wrapper.isConnected || !isCurrentReader(hostWin, reader?.tabID)) return;
         wrapper.hidden = false;
-        renderPopupMatches(doc, wrapper, matches, parent, views, hostWin);
-      });
+        renderPopupMatches(doc, wrapper, matches, parent, views, hostWin, reader?.tabID);
+      }).catch(error => ztoolkit.log("Reader selection resolution failed", error));
     } catch (err) {
       ztoolkit.log("Reader selection citation popup failed", err);
     }

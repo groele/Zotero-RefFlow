@@ -17,7 +17,7 @@ export async function handleGraphCardImport(
   if (info._itemID) {
     const existing = Zotero.Items.get(info._itemID as number);
     if (existing && !existing.deleted) {
-      await ctx.views.utils.selectItemInLibrary(existing, ctx.win);
+      await ctx.views.utils.selectItemInLibrary(existing, ctx.win, itemNode);
     }
     return;
   }
@@ -40,7 +40,7 @@ export async function handleGraphCardImport(
     importAction.disabled = true;
     importAction.setAttribute("aria-busy", "true");
     importAction.title = getString("cards-importing-doi");
-    const popupWin = new ztoolkit.ProgressWindow(getString("cards-importing-doi"), { closeTime: -1 })
+    const popupWin = new ztoolkit.ProgressWindow(getString("cards-importing-doi"), { window: ctx.win, signal: ctx.signal, closeTime: -1 })
       .createLine({ text: DOI, type: "default" })
       .show();
     try {
@@ -48,7 +48,7 @@ export async function handleGraphCardImport(
         throw new Error(getString("graph-origins-changed"));
       }
       const result = await ctx.views.importReferences(originItems[0], [info], {
-        owner: ctx.views,
+        owner: ctx.owner,
         collections,
         relatedParents: originItems.slice(1),
         downloadOA: false,
@@ -66,7 +66,7 @@ export async function handleGraphCardImport(
       popupWin.changeHeadline(getString("cards-import-complete"));
       popupWin.changeLine({ type: "success" });
       if (!ctx.isDisposed() && itemNode.isConnected && originsAtRender.join(",") === ctx.getItemIDs().join(",")) {
-        (ctx.doc.querySelector("#build-graph") as HTMLDivElement)?.click();
+        ctx.getRelatedContainer()?.querySelector<HTMLElement>("#build-graph")?.click();
       }
     } catch (error) {
       popupWin.changeLine({ text: importErrorText(error), type: "fail" });
@@ -85,13 +85,20 @@ export async function handleGraphCardImport(
     : [];
 
   if (event.ctrlKey || event.metaKey) {
-    const rect = itemNode.getBoundingClientRect();
     const menuPopup = ctx.doc.createElementNS(
       "http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul",
       "menupopup"
     ) as XUL.MenuPopup;
-    ctx.doc.querySelector("#browser")!.append(menuPopup);
-    const libId = originItems[0]?.libraryID || 1;
+    const libId = originItems[0]?.libraryID;
+    if (!libId) return;
+    ctx.doc.documentElement.append(menuPopup);
+    const remove = () => menuPopup.remove();
+    ctx.signal.addEventListener("abort", remove, { once: true });
+    menuPopup.addEventListener("popuphidden", event => {
+      if (event.target !== menuPopup) return;
+      ctx.signal.removeEventListener("abort", remove);
+      remove();
+    }, { signal: ctx.signal });
     const cols = Zotero.Collections.getByLibrary(libId);
     for (const col of cols) {
       const menuItem = Zotero.Utilities.Internal.createMenuForTarget(
@@ -109,7 +116,7 @@ export async function handleGraphCardImport(
       );
       menuPopup.append(menuItem);
     }
-    (menuPopup as any).openPopupAtScreen(rect.left, rect.top + rect.height, true);
+    (menuPopup as any).openPopup(itemNode, "after_start", 0, 0, true, false);
   } else {
     await add(collections);
   }

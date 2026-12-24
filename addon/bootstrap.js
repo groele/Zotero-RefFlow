@@ -18,8 +18,8 @@ async function releaseChrome() {
   const handle = chromeHandle;
   chromeHandle = null;
   if (handle) await cleanup(() => handle.destruct());
-  await cleanup(() => Components.classes["@mozilla.org/intl/stringbundle;1"]
-    .getService(Components.interfaces.nsIStringBundleService).flushBundles());
+  await cleanup(() => Cc["@mozilla.org/intl/stringbundle;1"]
+    .getService(Ci.nsIStringBundleService).flushBundles());
 }
 
 function install(data, reason) {}
@@ -30,9 +30,9 @@ async function startup({ id, version, rootURI }, reason) {
   if (generation !== startupGeneration) return;
 
   try {
-    var aomStartup = Components.classes[
+    var aomStartup = Cc[
       "@mozilla.org/addons/addon-manager-startup;1"
-    ].getService(Components.interfaces.amIAddonManagerStartup);
+    ].getService(Ci.amIAddonManagerStartup);
     var manifestURI = Services.io.newURI(rootURI + "manifest.json");
     chromeHandle = aomStartup.registerChrome(manifestURI, [
       ["content", "__addonRef__", rootURI + "chrome/content/"],
@@ -45,7 +45,7 @@ async function startup({ id, version, rootURI }, reason) {
      * See `src/index.ts` for details.
      */
     const timers = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
-    Components.utils.importGlobalProperties(["AbortController"]);
+    Cu.importGlobalProperties(["AbortController"]);
     const ctx = {
       rootURI,
       Zotero,
@@ -58,11 +58,11 @@ async function startup({ id, version, rootURI }, reason) {
     ctx._globalThis = ctx;
     startupContext = ctx;
 
-    Services.scriptloader.loadSubScript(
+    Services.scriptloader.loadSubScriptWithOptions(
       `${rootURI}chrome/content/scripts/__addonRef__.js`,
-      ctx,
+      { target: ctx, allowUnsafeURL: true },
     );
-    // loadSubScript is synchronous; startup hooks can still be waiting for the UI.
+    // Script loading is synchronous; startup hooks can still be waiting for the UI.
     await ctx.startupPromise;
   } catch (error) {
     if (generation !== startupGeneration) return;
@@ -81,11 +81,19 @@ async function onMainWindowUnload({ window }, reason) {
   await Zotero.__addonInstance__?.hooks.onMainWindowUnload(window);
 }
 
+async function onLibraryViewLoad({ window, libraryView }) {
+  await Zotero.__addonInstance__?.hooks.onLibraryViewLoad(window, libraryView);
+}
+
+function onLibraryViewUnload({ window, libraryView }) {
+  Zotero.__addonInstance__?.hooks.onLibraryViewUnload(window, libraryView);
+}
+
 async function shutdown({ id, version, resourceURI, rootURI }, reason) {
   ++startupGeneration;
   if (typeof Zotero === "undefined") {
-    Zotero = Components.classes["@zotero.org/Zotero;1"].getService(
-      Components.interfaces.nsISupports,
+    Zotero = Cc["@zotero.org/Zotero;1"].getService(
+      Ci.nsISupports,
     ).wrappedJSObject;
   }
   const instance = startupContext?.addon || Zotero.__addonInstance__;

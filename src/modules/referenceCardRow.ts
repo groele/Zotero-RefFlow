@@ -179,7 +179,7 @@ export function createReferenceCardRow(
       if (!active()) return;
       if (found) {
         liveRef._item = found;
-        await ctx.views.utils.selectItemInLibrary(found, ctx.body.ownerDocument.defaultView!);
+        await ctx.views.utils.selectItemInLibrary(found, ctx.body.ownerDocument.defaultView!, ctx.body);
       } else {
         const result = await ctx.batchResults.run(
           host,

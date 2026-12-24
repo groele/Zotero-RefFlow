@@ -211,20 +211,19 @@ export async function navigateToPdfPage(
   const attachment = await views.pdfAttachment(parent, reader);
   const targetAttachmentID = attachment?.id;
 
-  if (!reader || (targetAttachmentID && Number(reader.itemID) !== targetAttachmentID)) {
-    const allReaders: any[] = Array.isArray((Zotero as any).Reader?._readers) ? (Zotero as any).Reader._readers : [];
-    reader = allReaders.find((r) => r && Number(r.itemID) === targetAttachmentID) || reader;
-  }
-
-  if (!reader && targetAttachmentID && typeof (Zotero as any).Reader?.open === "function") {
+  if (!targetAttachmentID || win.closed) return false;
+  if (Number(reader?.itemID) !== targetAttachmentID) {
     try {
-      reader = await (Zotero as any).Reader.open(targetAttachmentID, undefined, { openInWindow: false });
+      reader = await (Zotero as any).Reader.open(targetAttachmentID, { pageIndex: page - 1 }, { openInWindow: false, window: win });
+      // Unloaded tabs are restored asynchronously by the host.
+      if (!reader) reader = views.utils.getReader(win);
     } catch (error) {
       ztoolkit.log("Failed to open PDF reader for reference navigation", error);
+      return false;
     }
   }
 
-  if (!reader) return false;
+  if (!reader || Number(reader.itemID) !== targetAttachmentID || win.closed) return false;
 
   try {
     if (reader.tabID && (win as any).Zotero_Tabs?.select) {

@@ -10,7 +10,8 @@ import {
 
 export interface GraphPanelContext {
   doc: Document;
-  win: any;
+  signal: AbortSignal;
+  getSelectedItems: () => Zotero.Item[];
   views: Views;
   frame?: HTMLIFrameElement;
   getItemIDs: () => number[];
@@ -112,18 +113,26 @@ export function buildGraphRelatedPanel(box: XUL.Box, ctx: GraphPanelContext): HT
               {
                 type: "click",
                 listener: async () => {
-                  const items = ctx.win.ZoteroPane.getSelectedItems();
-                  if (!items || items.length === 0 || !items[0]) return;
+                  const items = ctx.getSelectedItems();
+                  if (ctx.isDisposed() || !items[0]?.isRegularItem() || items[0].deleted) return;
                   const item = items[0];
+                  if (ctx.getItemIDs().includes(item.id)) return;
                   const itemTitle = (item.getField("title") as string) || "Item";
-                  const popupWin = new ztoolkit.ProgressWindow(getString("graph-add-origin") || "Add Origin", { closeTime: -1 })
+                  const popupWin = new ztoolkit.ProgressWindow(getString("graph-add-origin") || "Add Origin",
+                    { window: ctx.doc.defaultView ?? undefined, signal: ctx.signal, closeTime: -1 })
                     .createLine({ text: itemTitle, type: "connectedpapers" })
                     .show();
+                  const paperID = await ctx.getPaperID(item);
+                  if (ctx.isDisposed() || !relatedContainer.isConnected || item.deleted || ctx.getItemIDs().includes(item.id)) {
+                    popupWin.close();
+                    return;
+                  }
+                  const coloredTags = item.getColoredTags?.();
                   const info: ItemInfo = {
-                    identifiers: { DOI: (item.getField("DOI") as string) || "", paperID: await ctx.getPaperID(item) },
+                    identifiers: { DOI: (item.getField("DOI") as string) || "", paperID },
                     authors: item.getCreators().map((i: any) => i.name || [i.firstName, i.lastName].filter(Boolean).join(" ")),
                     tags: item.getTags().map((i: any) => {
-                      const ctag: any = item.getColoredTags?.()?.find((ci: any) => ci.tag === i.tag);
+                      const ctag = Array.isArray(coloredTags) && coloredTags.find(ci => ci.tag === i.tag);
                       return ctag ? { text: i.tag, color: ctag.color } : i.tag;
                     }),
                     abstract: item.getField("abstractNote") as string,
@@ -137,7 +146,6 @@ export function buildGraphRelatedPanel(box: XUL.Box, ctx: GraphPanelContext): HT
 
                   ctx.addItem(relatedContainer.querySelector("#origin-items-container .origin-items")!, info);
                   const itemIDs = ctx.getItemIDs();
-                  if (ctx.isDisposed() || !relatedContainer.isConnected || itemIDs.includes(item.id)) return;
                   ctx.setItemIDs([...itemIDs, item.id]);
                   ctx.invalidateGraph();
                   ctx.updateAddOrRemove();
@@ -174,7 +182,7 @@ export function buildGraphRelatedPanel(box: XUL.Box, ctx: GraphPanelContext): HT
               {
                 type: "click",
                 listener: () => {
-                  const items = ctx.win.ZoteroPane.getSelectedItems();
+                  const items = ctx.getSelectedItems();
                   if (!items || items.length === 0 || !items[0]) return;
                   const itemID = items[0].id;
                   ctx.setItemIDs(ctx.getItemIDs().filter((i) => i !== itemID));

@@ -60,14 +60,17 @@ await test('native cache obeys UTF8 byte limit, owns data and reloads atomic dis
     await store.set(item,'data','a'.repeat(500));check(store.get(item,'data')===undefined,'Oversized cache entry retained');
     await store.set({key:'UNSCOPED'},'data',1);check(store.get({key:'UNSCOPED'},'data')===undefined,'Unscoped cache guessed personal library');
     await store.dispose();const file=Zotero.File.pathToFile(store.filename);check(file.exists()&&file.fileSize<=500,'Disk size budget violated');check(!Zotero.File.pathToFile(store.filename+'.tmp').exists(),'Atomic temporary file remained');
-    reloaded=new Store(name,{maxBytes:500,entryMaxBytes:250});await reloaded.lock.promise;check(reloaded.get({key:'K9',libraryID:1},'data')==='a'.repeat(100),'Reload lost final entry');return {bytes:file.fileSize,usage:store.cacheUsage,metrics:store.metrics,reloaded:true};
+    reloaded=new Store(name,{maxBytes:500,entryMaxBytes:250});await reloaded.lock.promise;check(await reloaded.getAsync({key:'K9',libraryID:1},'data')==='a'.repeat(100),'Reload lost final entry');return {bytes:file.fileSize,usage:store.cacheUsage,metrics:store.metrics,reloaded:true};
   } finally {await store.dispose();await reloaded?.dispose();}
 });
 await test('atomic write failure can retry the newest state',async()=>{
   const original=Zotero.File.putContentsAsync,store=new Store('native-pipeline-retry-'+stamp);await store.lock.promise;
   const item={key:'RETRY',libraryID:1};let failures=0;
   Zotero.File.putContentsAsync=async(path,data)=>{if(path===store.filename&&failures++===0)throw new Error('Controlled write failure');return original.call(Zotero.File,path,data);};
-  try{await store.set(item,'data',1);let failed=false;try{await store.flush();}catch{failed=true;}check(failed,'Fault not exercised');await store.set(item,'data',2);await store.flush();const data=JSON.parse(await Zotero.File.getContentsAsync(store.filename));check(data['1:RETRY'].data===2,'Retry wrote old state');return {retried:true,metrics:store.metrics};}
+  try{await store.set(item,'data',1);let failed=false;try{await store.flush();}catch{failed=true;}check(failed,'Fault not exercised');await store.set(item,'data',2);await store.flush();const index=JSON.parse(await Zotero.File.getContentsAsync(store.filename));
+    check(index.entries['1:RETRY']?.bytes>0,'Retry missing from index');
+    const data=JSON.parse(await Zotero.File.getContentsAsync(PathUtils.join(store.directory,'1','RETRY.json')));
+    check(data.itemKey==='1:RETRY'&&data.data.data===2,'Retry wrote old state');return {retried:true,metrics:store.metrics};}
   finally{Zotero.File.putContentsAsync=original;await store.dispose();}
 });
 await test('authentication POST stays fresh and out of the cache',async()=>{
@@ -137,12 +140,12 @@ await test('same-parent PDF requests remain distinct and only the newest documen
   finally{views.utils.PDF.getReferences=get;}
 });
 await test('CNKI title identity and DOM parsing work without a DOCTYPE and do not invent counts',async()=>{
-  const get=api.requests.get,url=api.getCNKIURL,title='层状半导体中的谷极化与光学响应研究';api.requests.clearCache();
-  api.getCNKIURL=async()=> 'https://kns.cnki.net/kcms/detail/detail.aspx?FileName=controlled&DbName=CJFDTOTAL&DbCode=CJFD';
+  const get=api.requests.get,url=api.cnki.getCNKIURL,title='层状半导体中的谷极化与光学响应研究';api.requests.clearCache();
+  api.cnki.getCNKIURL=async()=> 'https://kns.cnki.net/kcms/detail/detail.aspx?FileName=controlled&DbName=CJFDTOTAL&DbCode=CJFD';
   api.requests.get=async()=>'<html><body><div class="brief"><h1>完全不同的主题检索结果</h1></div></body></html>';
   try{check(await api.getTitleInfoByCNKI(title)===undefined,'Unrelated first subject hit was trusted');api.requests.get=async()=>'<html><body><div class="brief"><h1>'+title+'</h1></div></body></html>';
     const info=await api.getTitleInfoByCNKI(title);check(info?.title===title,'No-DOCTYPE detail page failed');check(!info.tags.some(tag=>typeof tag==='object'&&tag.tip==='知网下载量'),'Unknown download count became zero');return {mismatchRejected:true,noDoctype:true,unknownCountPreserved:true,provider:'controlled CNKI detail HTML; no account/live-service claim'};}
-  finally{api.requests.get=get;api.getCNKIURL=url;api.requests.clearCache();}
+  finally{api.requests.get=get;api.cnki.getCNKIURL=url;api.requests.clearCache();}
 });
 await test('legacy PDF algorithm cache is invalidated before native extraction',async()=>{
   const parent=new Zotero.Item('journalArticle');parent.setField('title','Cache algorithm revision '+stamp);await parent.saveTx({skipSelect:true});

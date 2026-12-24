@@ -1,3 +1,4 @@
+import { readerForPane } from "./libraryView";
 import { cacheEnabled, retentionMs } from "./cachePolicy";
 import { buildRetrievalSignature } from "./referenceSourceFetchers";
 import type Views from "./views";
@@ -19,7 +20,7 @@ export async function stillEmpty(views: Views, pane: Element, item: Zotero.Item)
     || Date.now() - state.savedAt >= retentionMs("reference", true)
     || state.type !== (pane.getAttribute("data-refflow-type") || "References")
     || state.source !== pane.getAttribute("source")) return false;
-  const reader = views.utils.getReader(pane.ownerDocument.defaultView!);
+  const reader = readerForPane(pane, views.utils);
   const signature = await buildRetrievalSignature(views, item,
     state.type === "References" ? (state.source === "PDF" ? "Auto" : state.source) : state.type, reader);
   return emptyStates.get(pane) === state && state.signature === signature;

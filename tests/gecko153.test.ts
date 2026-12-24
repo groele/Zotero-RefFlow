@@ -25,8 +25,11 @@ class Target {
   listeners = new Map<string, Map<Function, unknown>>();
   id = "";
   addEventListener(type: string, fn: Function, capture?: unknown) {
+    const signal = (capture as AddEventListenerOptions | undefined)?.signal;
+    if (signal?.aborted) return;
     if (!this.listeners.has(type)) this.listeners.set(type, new Map());
     this.listeners.get(type)!.set(fn, capture);
+    signal?.addEventListener("abort", () => this.removeEventListener(type, fn), { once: true });
   }
   removeEventListener(type: string, fn: Function) { this.listeners.get(type)?.delete(fn); }
   dispatch(type: string, target: any = this, extra: any = {}) {
@@ -97,11 +100,12 @@ function bootstrapHarness(options: { initialization?: Promise<void>; failLoad?: 
   const context: any = vm.createContext({ APP_SHUTDOWN: 2,
     Zotero: { initializationPromise: options.initialization || Promise.resolve(), logError: (e: unknown) => errors.push(e) },
     PathUtils: {}, AbortController,
-    Components: { interfaces: {}, utils: { importGlobalProperties: () => {} }, classes: {
+    Ci: {}, Cu: { importGlobalProperties: () => {} }, Cc: {
       "@mozilla.org/addons/addon-manager-startup;1": { getService: () => manager },
-      "@mozilla.org/intl/stringbundle;1": { getService: () => ({ flushBundles: () => steps.push("bundles") }) } } },
+      "@mozilla.org/intl/stringbundle;1": { getService: () => ({ flushBundles: () => steps.push("bundles") }) } },
     ChromeUtils: { importESModule: () => ({ setTimeout, clearTimeout }) },
-    Services: { io: { newURI: (url: string) => url }, scriptloader: { loadSubScript: (_url: string, ctx: any) => {
+    Services: { io: { newURI: (url: string) => url }, scriptloader: { loadSubScriptWithOptions: (_url: string, { target: ctx, allowUnsafeURL }: any) => {
+      assert.equal(allowUnsafeURL, true);
       ctx.addon = instance;context.Zotero.ZoteroRefFlow = instance;
       ctx.startupPromise = options.startup || Promise.resolve();steps.push("script");
       if (options.failLoad) throw new Error("script failed");
@@ -170,11 +174,12 @@ test("view shutdown continues after host unregister and storage failures, then r
 test("graph shutdown releases listeners and DOM even if one host cleanup throws", () => {
   const z: any = Zotero, original = z.logError;const steps: string[] = [];
   z.logError = () => {};const graph: any = Object.create(ConnectedPapers.prototype);
-  Object.assign(graph, { disposed: false, requests: { dispose: () => { throw new Error("request cleanup failure"); } },
-    win: { ZoteroPane: { itemsView: { onSelect: { removeListener: () => steps.push("select") } } } },
+  Object.assign(graph, { disposed: false, signal: new AbortController().signal,
+    selection: { removeListener: () => steps.push("select") },
+    win: { ZoteroPane: { itemsView: { onSelect: { removeListener: () => steps.push("wrong-view") } } } },
     cleanup: [() => { throw new Error("listener failed"); }, () => steps.push("listener")],
-    doc: { getElementById: () => ({ remove: () => steps.push("dom") }) } });
-  try { graph.shutdown();graph.shutdown();assert.deepEqual(steps, ["select", "listener", "dom", "dom"]); }
+    button: { remove: () => steps.push("button") } });
+  try { graph.shutdown();graph.shutdown();assert.deepEqual(steps, ["select", "listener", "button"]); }
   finally { z.logError = original; }
 });
 
@@ -241,7 +246,9 @@ test("card disposal removes search, keyboard and context listeners plus live pop
   const cards: any = new ReferenceCards({} as any, {} as any, grid, search);
   let removed = 0;cards.menus.add({ remove: () => { removed++; } });
   assert.equal(search.count("input"), 1);assert.equal(grid.count("contextmenu"), 1);
+  assert.equal(grid.count("scroll"), 1);
   cards.dispose();cards.dispose();cards.menu();
+  assert.equal(grid.count("scroll"), 0);
   assert.equal(search.count("input"), 0);assert.equal(search.count("keydown"), 0);
   assert.equal(grid.count("contextmenu"), 0);assert.equal(cards.menus.size, 0);assert.equal(removed, 1);
 });

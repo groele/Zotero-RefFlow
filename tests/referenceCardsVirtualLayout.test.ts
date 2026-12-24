@@ -153,6 +153,12 @@ test("virtual mode (>200 refs) keeps natural compact card heights with no fixed 
   });
 });
 
+test("compact and zoomed rows use their actual height, including fractions of a pixel", () => {
+  const rows = [36.5, 37, 37.5, 0].map(height => ({ offsetHeight: Math.round(height), getBoundingClientRect: () => ({ height }) }));
+  assert.equal(measureAverageRowHeight(rows as any), 37);
+  assert.equal(measureAverageRowHeight([]), 0);
+});
+
 test("measureAverageRowHeight computes compact average and remountVirtualWindow preserves anchor scrollTop", async () => {
   await withMockGlobals(async () => {
     const doc = mockDoc();
@@ -199,7 +205,10 @@ test("measureAverageRowHeight computes compact average and remountVirtualWindow 
       });
     };
 
+    const handlers = host.rowContext();
     await remountVirtualWindow(host, () => true);
+    assert.equal(handlers.rows, host.rows, "keyboard handlers must search the live window after remount");
+    assert.equal(handlers.rows.at(-1).reference, refs[71]);
     assert.equal(remountCount, 1);
     assert.equal(host.rowHeight, 86);
     assert.equal(host.rowContext().rowHeight, 86);

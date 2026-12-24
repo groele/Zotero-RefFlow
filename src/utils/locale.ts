@@ -31,11 +31,8 @@ function initLocale() {
         current: moduleL10n,
       };
     }
-    try {
-      (Zotero as any).ftl?.addResourceIds?.([`${config.addonRef}-addon.ftl`]);
-    } catch {
-      // ignore
-    }
+    // Window catalogues are owned by Views. Never leave plugin resources
+    // in the global Zotero catalogue across disable and re-enable.
   } catch {
     // ignore
   }

@@ -1,6 +1,15 @@
 if(!/refflow-z10-release-/.test(Zotero.DataDirectory.dir))throw new Error('Isolated profile required');
 const views=Zotero.ZoteroRefFlow.views,stamp=Date.now(),report={version:Zotero.version,scope:'native DOM, SVG, SQLite and controlled transport; no live provider claims',tests:[]};
 const check=(ok,text)=>{if(!ok)throw new Error(text);},delay=ms=>Zotero.Promise.delay(ms);
+// Native layout, animation frames and debounced filtering can span multiple
+// event-loop turns in a background window. Keep deadlines and assert the DOM.
+const waitForLayout=async(condition,message)=>{
+  const deadline=Date.now()+4000;
+  while(!condition()){
+    check(Date.now()<deadline,message);
+    await delay(20);
+  }
+};
 const save=()=>Zotero.File.putContentsAsync(cfg.output,JSON.stringify(report,null,2));
 const test=async(name,run)=>{const start=Date.now();try{report.tests.push({name,ok:true,detail:await run(),ms:Date.now()-start});}catch(error){report.tests.push({name,ok:false,error:String(error),stack:error.stack});}await save();};
 Zotero.Prefs.set('refflow.autoRefresh',false);
@@ -14,19 +23,26 @@ await test('2000-reference list mounts at most 60 cards and Ctrl+A/C copies the 
  return {references:2000,mounted:cards.length,copied:copied.split('\n').length};
 });
 await test('filtering reaches an unmounted row and restores full results with Escape',async()=>{
- const search=body.querySelector('input[type=search]');search.value='reference 1999';search.dispatchEvent(new window.Event('input',{bubbles:true}));await delay(150);
+ const search=body.querySelector('input[type=search]');search.value='reference 1999';search.dispatchEvent(new window.Event('input',{bubbles:true}));
+ await waitForLayout(()=>body.querySelectorAll('.reference-item:not([hidden])').length===1,'Filter did not settle');
  const visible=[...body.querySelectorAll('.reference-item')].filter(row=>!row.hidden);check(visible.length===1&&visible[0].reference.title==='Virtual reference 1999','Offscreen search failed');
  search.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await delay(50);check(body.querySelectorAll('.reference-item').length===60,'Full window did not restore');return {offscreenMatch:1999,restored:true};
 });
 await test('native scrolling remounts a bounded later window',async()=>{
  const section=body.closest('item-pane-custom-section').querySelector('collapsible-section');section.open=true;
- const grid=body.querySelector('#related-grid');grid.scrollTop=grid.querySelector('.reference-item').getBoundingClientRect().height*1000;grid.dispatchEvent(new window.Event('scroll'));await delay(100);
+ const grid=body.querySelector('#related-grid');
+ const height=()=>grid.querySelector('.reference-item')?.getBoundingClientRect().height;
+ await waitForLayout(()=>height()>0&&grid.clientHeight>0&&grid.scrollHeight>height()*1000,'List not scrollable');
+ grid.scrollTop=height()*1000;
+ check(grid.scrollTop>0,'Native scrolling blocked');
+ await waitForLayout(()=>Number(grid.querySelector('.reference-item')?.dataset.referenceNumber)>900,'Native scroll event did not remount the target range');
  const cards=[...grid.querySelectorAll('.reference-item')];check(cards.length<=60&&Number(cards[0].dataset.referenceNumber)>900,'Scroll did not advance: '+cards[0]?.dataset.referenceNumber);
  return {mounted:cards.length,firstNumber:Number(cards[0].dataset.referenceNumber),scrollTop:grid.scrollTop};
 });
 await test('arrow navigation crosses a virtual window boundary',async()=>{
  const grid=body.querySelector('#related-grid'),cards=[...grid.querySelectorAll('.reference-item')],last=cards[cards.length-1],number=Number(last.dataset.referenceNumber);
- last.focus();last.dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));await delay(80);
+ last.focus();last.dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+ await waitForLayout(()=>Number(window.document.activeElement?.closest('.reference-item')?.dataset.referenceNumber)===number+1,'Keyboard focus did not move across the window');
  check(Number(window.document.activeElement?.closest('.reference-item')?.dataset.referenceNumber)===number+1,'Keyboard did not focus next unmounted row');return {from:number,to:number+1};
 });
 await test('new graph starts empty and exposes a versioned renderer without sample papers',async()=>{

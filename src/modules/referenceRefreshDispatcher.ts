@@ -1,3 +1,4 @@
+import { readerForPane } from "./libraryView";
 import { config } from "../../package.json";
 import { getString } from "../utils/locale";
 import { safeProviderAttempt } from "./referenceSourceDetails";
@@ -35,13 +36,13 @@ export async function dispatchReferenceRefresh(
   const ownerID = panel.getAttribute("data-refflow-item-id");
   if (ownerID && ownerID !== String(item.id)) return;
   const metadataIdentity = JSON.stringify([item.libraryID, item.key, item.getField("DOI"), item.getField("title"), item.getField("url"), item.getField("date"), item.getCreators()]);
-  const activeReader = readerOverride || views.utils.getReader(panel.ownerDocument.defaultView!);
+  const windowReader = readerForPane(panel, views.utils);
+  const activeReader = readerOverride || windowReader;
   const activeAttachment = literatureType === "References" && readerMatchesItem(activeReader, item) ? Zotero.Items.get(activeReader!.itemID!) : undefined;
   const pageIndex = fromCurrentPage && activeAttachment ? activeAttachment.getAttachmentLastPageIndex() : undefined;
   const boundIdentity = panel.getAttribute("data-refflow-item-id");
-  const windowReader = views.utils.getReader(panel.ownerDocument.defaultView!);
   const checkReader = literatureType === "References" && source !== "Web" && readerMatchesItem(windowReader, item);
-  const sameInput = () => metadataIdentity === JSON.stringify([item.libraryID, item.key, item.getField("DOI"), item.getField("title"), item.getField("url"), item.getField("date"), item.getCreators()]) && (!checkReader || views.utils.getReader(panel.ownerDocument.defaultView!)?.itemID === activeReader?.itemID);
+  const sameInput = () => metadataIdentity === JSON.stringify([item.libraryID, item.key, item.getField("DOI"), item.getField("title"), item.getField("url"), item.getField("date"), item.getCreators()]) && (!checkReader || readerForPane(panel, views.utils)?.itemID === activeReader?.itemID);
   const key = `${metadataIdentity}|${activeAttachment ? activeAttachment.id : "best"}|${literatureType}|${source}|${fromCurrentPage ? "page:" + (pageIndex ?? "stored") : "full"}|${local ? (cacheOnly ? "cache-only" : "cache") : "force"}`;
 
   return views.referenceTasks.run(panel, key, async (context) => {

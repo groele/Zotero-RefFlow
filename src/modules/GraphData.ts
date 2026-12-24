@@ -1,5 +1,5 @@
 import { config } from "../../package.json";
-import { ProgressWindowHelper } from "zotero-plugin-toolkit";
+import type { RefFlowProgress } from "../utils/progressWindow";
 import { pollGraph } from "./graphTransport";
 import { getString } from "../utils/locale";
 import { safeProviderAttempt } from "./referenceSourceDetails";
@@ -73,7 +73,7 @@ async function askUserAccessToken(update = false, signal?: AbortSignal) {
   return dialogData.inputValue 
 }
 
-export default async function buildGraphData(id: string, popupWin: ProgressWindowHelper, keyRetry=0, signal?: AbortSignal): Promise<Graph |undefined> {
+export default async function buildGraphData(id: string, popupWin: RefFlowProgress, keyRetry=0, signal?: AbortSignal): Promise<Graph |undefined> {
   if(!id || !id.split("+").every(part=>part.trim())){popupWin.changeLine({text:"Paper ID not found",type:"fail"});popupWin.startCloseTimer(3000);return;}
   // 读取密钥
   let accessToken = getConnectedPapersToken()

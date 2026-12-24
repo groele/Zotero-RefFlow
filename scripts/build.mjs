@@ -18,7 +18,7 @@ import replaceInFile from "replace-in-file";
 const { replaceInFileSync } = replaceInFile;
 import { fileURLToPath } from "url";
 import {validateReleaseConfig,prepareRelease} from './release-artifacts.mjs';
-import {gecko153CompatibilityPlugin} from './gecko153-build.mjs';
+import {assertCurrentHostAPIs, gecko153CompatibilityPlugin} from './gecko153-build.mjs';
 import {syncDocumentMetrics} from './sync-metrics.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const details = JSON.parse(readFileSync(path.join(__dirname, "../package.json"), "utf-8"));
@@ -227,19 +227,23 @@ function replaceString() {
   }
 }
 
+const bundleOptions = {
+  bundle: true, target: ["firefox140"], charset: "utf8",
+  format: "iife", treeShaking: true, minify: false,
+};
+
 async function esbuild() {
   await build({
     entryPoints: ["src/index.ts"],
     define: {
       __env__: `"${env.NODE_ENV}"`,
     },
-    bundle: true,
+    ...bundleOptions,
     plugins: [gecko153CompatibilityPlugin(), {
       name: "toolkit-unused-wait-namespace",
       setup(bundler) {
         // Toolkit 6.0.0 emits an unannotated namespace registration. It keeps
-        // an unused private Reader helper alive even though RefFlow only
-        // imports the generic wait helper through ProgressWindow. Declaring
+        // an unused private Reader helper alive in the UI toolkit. Declaring
         // that namespace registration pure allows normal tree shaking; an
         // actual import of waitForReader would still retain it and fail audit.
         bundler.onLoad({filter: /zotero-plugin-toolkit[\\/]dist[\\/]src-[^\\/]+\.js$/}, args => {
@@ -250,13 +254,10 @@ async function esbuild() {
         });
       }
     }],
-    target: "firefox140",
     outfile: path.join(
       buildDir,
       `addon/chrome/content/scripts/${config.addonRef}.js`,
     ),
-    // Don't turn minify on
-    // minify: true,
   }).catch(() => exit(1));
 }
 
@@ -283,7 +284,7 @@ async function main() {
   }
 
   await esbuild();
-  await build({entryPoints:['src/graph/index.ts'],bundle:true,target:'firefox140',outfile:path.join(buildDir,'addon/chrome/content/dist/assets/index.js')});
+  await build({entryPoints:['src/graph/index.ts'],...bundleOptions,outfile:path.join(buildDir,'addon/chrome/content/dist/assets/index.js')});
   copyFileSync('src/graph/index.html',path.join(buildDir,'addon/chrome/content/dist/index.html'));
   copyFileSync('src/graph/index.css',path.join(buildDir,'addon/chrome/content/dist/assets/index.css'));
 
@@ -297,6 +298,11 @@ async function main() {
   renameLocaleFiles();
 
   console.log("[Build] Addon prepare OK");
+
+  for (const file of ["bootstrap.js", "chrome/content/scripts/preferences.js",
+    "chrome/content/scripts/" + config.addonRef + ".js", "chrome/content/dist/assets/index.js"]) {
+    assertCurrentHostAPIs(path.join(buildDir, "addon", file));
+  }
 
   await packageXpi(path.join(buildDir, "addon"),path.join(buildDir, name + ".xpi"));
   console.log("[Build] Addon pack OK");

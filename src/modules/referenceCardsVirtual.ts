@@ -32,24 +32,24 @@ export function measureAverageRowHeight(rows: HTMLElement[]): number {
   let total = 0;
   let count = 0;
   for (const row of rows) {
-    const measured = Math.max(
-      Number(row.offsetHeight || 0),
-      typeof row.getBoundingClientRect === "function" ? Number(row.getBoundingClientRect()?.height || 0) : 0,
-    );
+    const measured = Number(row.getBoundingClientRect?.().height || row.offsetHeight || 0);
     if (Number.isFinite(measured) && measured > 0) {
       total += measured;
       count++;
     }
   }
-  return count ? Math.max(64, Math.round(total / count)) : 0;
+  return count ? total / count : 0;
 }
 
 /** Scroll window update: reuse cards for stable refs so library matches survive. */
 export async function remountVirtualWindow(host: VirtualWindowHost, current: () => boolean) {
   if (host.disposed || !host.virtual || !current()) return;
   const parent = host.parent();
+  const focused = host.body.ownerDocument.activeElement as HTMLElement | null;
+  const keepFocus = focused && host.grid.contains?.(focused);
   const query = host.search.value;
   const scrollTop = host.grid.scrollTop;
+  const previousHeight = host.rowHeight;
   const { indices, numbers, width } = host.indices.forList(
     host.refs,
     (host.body as any).references || host.refs,
@@ -89,7 +89,8 @@ export async function remountVirtualWindow(host: VirtualWindowHost, current: () 
       host.drainMatches();
     }, { rootMargin: "80px" });
   }
-  fragment.append(spacer(start * host.rowHeight));
+  const before = spacer(start * host.rowHeight);
+  fragment.append(before);
   const ctx = host.rowContext();
   for (const [offset, index] of displayIndices.entries()) {
     const ref = host.refs[index];
@@ -107,18 +108,27 @@ export async function remountVirtualWindow(host: VirtualWindowHost, current: () 
     nextRows.push(row);
     fragment.append(row);
   }
-  fragment.append(spacer(Math.max(0, indices.length - start - displayIndices.length) * host.rowHeight));
+  const remaining = Math.max(0, indices.length - start - displayIndices.length);
+  const after = spacer(remaining * host.rowHeight);
+  fragment.append(after);
   if (!current() || host.disposed) return;
   host.rows = nextRows;
   host.grid.replaceChildren();
   host.grid.append(fragment);
+  const avg = measureAverageRowHeight(host.rows);
+  if (avg > 0 && avg !== host.rowHeight) {
+    host.rowHeight = avg;
+    before.style.height = `${start * avg}px`;
+    after.style.height = `${remaining * avg}px`;
+  }
   if (anchorRow && anchorBeforeTop !== undefined && typeof anchorRow.offsetTop === "number") {
     host.grid.scrollTop = Math.max(0, scrollTop + (anchorRow.offsetTop - anchorBeforeTop));
   } else {
-    host.grid.scrollTop = scrollTop;
+    // A large jump has no surviving anchor. Keep the same fractional row
+    // even when the new cards have a different mean height.
+    host.grid.scrollTop = scrollTop * host.rowHeight / previousHeight;
   }
-  const avg = measureAverageRowHeight(host.rows);
-  if (avg > 0) host.rowHeight = avg;
+  if (keepFocus && focused.isConnected && host.grid.contains(focused)) focused.focus({ preventScroll: true });
   host.label().textContent = `${indices.length} / ${host.refs.length} · ${host.body.getAttribute("data-refflow-result-source") || ""}`;
   if (host.empty) host.empty.hidden = indices.length > 0 || !host.refs.length;
   for (const [index, row] of host.rows.entries()) {

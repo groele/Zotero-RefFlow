@@ -6,7 +6,7 @@ import Views from "./views";
 export interface BatchOperationContext {
   importJobs: Map<string, { job: ReturnType<typeof BatchImporter.importAll>; refs: ItemBaseInfo[] }>;
   importOwnerIDs: WeakMap<object, number>;
-  importOwnerSequence: number;
+  nextOwnerID: () => number;
   pendingImports: WeakMap<Element, Map<number, number>>;
   getPanes: () => Set<HTMLElement>;
   syncCancelButton: (body: Element) => void;
@@ -33,7 +33,7 @@ export async function importReferencesBatch(
   if (opts.owner) {
     ownerID = ctx.importOwnerIDs.get(opts.owner) || 0;
     if (!ownerID) {
-      ownerID = ctx.importOwnerSequence = (ctx.importOwnerSequence || 0) + 1;
+      ownerID = ctx.nextOwnerID();
       ctx.importOwnerIDs.set(opts.owner, ownerID);
     }
   }
@@ -47,6 +47,7 @@ export async function importReferencesBatch(
     Boolean(opts.createManifestNote),
     Boolean(opts.downloadOA),
     Boolean(opts.allowMetadataWithoutDOI),
+    Boolean(opts.resolveMissingDOI),
     opts.translatorTimeoutMs ?? 20000,
     opts.budgetMs ?? 300000,
     ownerID

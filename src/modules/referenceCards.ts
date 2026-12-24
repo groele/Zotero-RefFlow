@@ -86,27 +86,30 @@ export default class ReferenceCards {
     const onInput = () => { globalThis.clearTimeout(this.searchTimer); this.searchTimer = globalThis.setTimeout(() => this.filter(), 80); };
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); globalThis.clearTimeout(this.searchTimer); search.value = ""; this.filter(); } };
     const onContextMenu = (event: MouseEvent) => { event.preventDefault(); this.menu(event); };
-    search.addEventListener("input", onInput);
-    search.addEventListener("keydown", onKeyDown);
-    grid.setAttribute("role", "listbox"); grid.setAttribute("aria-multiselectable", "true");
-    grid.addEventListener("contextmenu", onContextMenu);
-    grid.setAttribute("aria-label", listLabel);
     const win = body.ownerDocument?.defaultView || globalThis;
+    const controller = new (win.AbortController || globalThis.AbortController)();
+    const signal = controller.signal;
+    search.addEventListener("input", onInput, { signal });
+    search.addEventListener("keydown", onKeyDown, { signal });
+    grid.setAttribute("role", "listbox"); grid.setAttribute("aria-multiselectable", "true");
+    grid.addEventListener("contextmenu", onContextMenu, { signal });
+    grid.setAttribute("aria-label", listLabel);
     const onScroll = () => {
       if (!this.virtual || !this.listCurrent?.()) return;
       if (this.scrollRaf) return;
       this.scrollRaf = win.requestAnimationFrame(() => {
         this.scrollRaf = 0;
         if (!this.virtual || !this.listCurrent?.()) return;
+        if (!this.windowStart) this.rowHeight = measureAverageRowHeight(this.rows) || this.rowHeight;
         const start = Math.min(Math.max(0, Math.floor(grid.scrollTop / this.rowHeight) - 8), Math.max(0, this.virtualCount - 60));
         if (Math.abs(start - this.windowStart) < 8) return;
         this.windowStart = start;
         void remountVirtualWindow(this.asVirtualHost(), this.listCurrent);
       });
     };
-    grid.addEventListener("scroll", onScroll, { passive: true });
-    this.cleanup.push(() => { if (this.scrollRaf) win.cancelAnimationFrame(this.scrollRaf); grid.removeEventListener("scroll", onScroll); });
-    this.cleanup.push(() => search.removeEventListener("input", onInput), () => search.removeEventListener("keydown", onKeyDown), () => grid.removeEventListener("contextmenu", onContextMenu), observeNumberFormat(body));
+    grid.addEventListener("scroll", onScroll, { passive: true, signal });
+    this.cleanup.push(() => controller.abort(), observeNumberFormat(body));
+    this.cleanup.push(() => { if (this.scrollRaf) win.cancelAnimationFrame(this.scrollRaf); });
   }
 
   dispose() { if (this.disposed) return; this.disposed = true; this.toolbar.dispose(); this.cleanup.forEach(cleanupSync); this.cleanup = []; for (const menu of this.menus) cleanupSync(() => menu.remove()); this.menus.clear(); globalThis.clearTimeout(this.searchTimer); globalThis.clearTimeout(this.matchFilterTimer); this.clear(); }
@@ -221,7 +224,7 @@ export default class ReferenceCards {
     const self = this;
     return {
       views: this.views, body: this.body, virtual: this.virtual, get rowHeight() { return self.rowHeight; },
-      batchResults: this.batchResults, selected: this.selected, rows: this.rows, refs: this.refs,
+      batchResults: this.batchResults, selected: this.selected, get rows() { return self.rows; }, refs: this.refs,
       getTip: () => this.tip, setTip: (tip) => { this.tip = tip; }, clearTip: () => this.clearTip(),
       setHoverTimer: (timer) => { this.hoverTimer = timer; }, getHoverTimer: () => this.hoverTimer,
       select: (index, event) => this.select(index, event), open: (ref) => this.open(ref),
@@ -281,11 +284,6 @@ export default class ReferenceCards {
     if ((this.body.ownerDocument.defaultView as any).IntersectionObserver) this.observer = new (this.body.ownerDocument.defaultView as any).IntersectionObserver((entries: IntersectionObserverEntry[]) => {
       for (const entry of entries) if (entry.isIntersecting) { this.observer?.unobserve(entry.target); this.queueLibraryMatch(entry.target as HTMLElement, parent, current); }
       this.drainMatches();
-      if (warmPromise && parent) {
-        void warmPromise.then(() => {
-          if (!this.disposed && current() && this.refs === refs) void this.prematchAllRefs(refs, parent, current);
-        });
-      }
       this.toolbar.sync();
     }, { rootMargin: "80px" });
 
@@ -337,7 +335,7 @@ export default class ReferenceCards {
     }
   }
   updateStatus() { if (this.search.value.trim() && !this.virtual) this.filter(); }
-  private open(ref: ItemBaseInfo) { if (ref._item) this.views.utils.selectItemInLibrary(ref._item, this.body.ownerDocument.defaultView!); else { const url = ref.url || (ref.identifiers?.DOI ? `https://doi.org/${ref.identifiers.DOI}` : undefined); if (url && /^https?:\/\//i.test(url)) Zotero.launchURL(url); } }
+  private open(ref: ItemBaseInfo) { if (ref._item) this.views.utils.selectItemInLibrary(ref._item, this.body.ownerDocument.defaultView!, this.body); else { const url = ref.url || (ref.identifiers?.DOI ? `https://doi.org/${ref.identifiers.DOI}` : undefined); if (url && /^https?:\/\//i.test(url)) Zotero.launchURL(url); } }
   public async runSettingsAction(action: string) {
     return executeCardSettingsAction(action, {
       disposed: this.disposed, body: this.body, parent: this.parent(), refs: [...this.refs], subset: this.subset(),

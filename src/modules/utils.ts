@@ -1,3 +1,4 @@
+import { selectLibraryItem } from "./libraryView";
 import API from "./api"
 import PDF from "./pdf";
 import ReferenceParser from "./referenceParser";
@@ -227,9 +228,8 @@ class Utils {
   }
 
 
-  public selectItemInLibrary(item: Zotero.Item, win: Window = window) {
-    (win as any).Zotero_Tabs.select('zotero-pane');
-    return (win as any).ZoteroPane.selectItem(item.id);
+  public selectItemInLibrary(item: Zotero.Item, win: Window = window, origin?: Element) {
+    return selectLibraryItem(item, win, origin);
   }
 
   /** Snapshot valid collection IDs containing the parent item in its library. */
@@ -301,7 +301,7 @@ class Utils {
   }
 
   public copyText = (text: string, show: boolean = true) => {
-    (new ztoolkit.Clipboard()).addText(text, "text/unicode").copy();
+    Zotero.Utilities.Internal.copyTextToClipboard(text);
     if (show) {
       (new ztoolkit.ProgressWindow("Copy"))
         .createLine({ text: text, type: "success" })

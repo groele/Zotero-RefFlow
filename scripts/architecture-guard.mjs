@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertCurrentHostAPIs } from './gecko153-build.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -208,6 +209,48 @@ function checkVersionAlignment(t) {
 }
 
 test('§6 version fields are aligned across package, lock, manifest, brand, UI and update feed', checkVersionAlignment);
+
+test('§6 check retired APIs in RefFlow source and bootstrap before bundling', () => {
+  for (const file of ['addon/bootstrap.js', ...walk('src')]) assertCurrentHostAPIs(path.join(root, file));
+});
+
+test('§6 progress and clipboard use the host without private icon polling or global close', () => {
+  assert.match(read('src/modules/utils.ts'), /Zotero\.Utilities\.Internal\.copyTextToClipboard\(/);
+  const progress = read('src/utils/progressWindow.ts');
+  assert.match(progress, /new Zotero\.ProgressWindow\(/);
+  assert.doesNotMatch(progress, /\._image\b|setInterval\(|ProgressWindowSet\.closeAll/);
+  assert.doesNotMatch(read('src/utils/ztoolkit.ts'), /ClipboardHelper|ProgressWindowHelper/);
+  assert.doesNotMatch(read('src/modules/connectedpapers.ts'), /closeOtherProgressWindows/);
+});
+
+test('§6 strict TypeScript, shared build options and type checks are required', () => {
+  assert.deepEqual(walk('src', ['.js', '.mjs', '.cjs', '.jsx']), []);
+  assert.equal(baseline.debtCleared, true);
+  assert.ok(parseInt(readJson('package-lock.json').packages['node_modules/typescript'].version, 10) >= 6);
+  const ts = readJson('tsconfig.json').compilerOptions;
+  for (const key of ['strict', 'isolatedModules', 'verbatimModuleSyntax', 'noEmit']) assert.equal(ts[key], true, key);
+  const scripts = readJson('package.json').scripts;
+  for (const command of [scripts.build, scripts.test]) assert.match(command, /^npm run (?:typecheck|tsc) &&/);
+  const build = read('scripts/build.mjs');
+  for (const option of ['bundle: true', 'treeShaking: true', 'minify: false', '"firefox140"', 'charset: "utf8"']) {
+    assert.ok(build.includes(option), option);
+  }
+  assert.equal(build.match(/\.\.\.bundleOptions\b/g)?.length, 2);
+});
+
+test('§6 use native library lifecycle and item menu context, without a fixed first tab', () => {
+  for (const hook of ['onLibraryViewLoad', 'onLibraryViewUnload']) {
+    assert.ok(read('addon/bootstrap.js').includes('function ' + hook + '('), hook);
+    assert.ok(read('src/hooks.ts').includes(hook), hook);
+  }
+  const menu = read('src/modules/multiItemActions.ts');
+  assert.match(menu, /Zotero\.MenuManager\.registerMenu\(/);
+  assert.match(menu, /Zotero\.MenuManager\.unregisterMenu\(/);
+  assert.doesNotMatch(menu, /zotero-itemmenu|\.getSelectedItems\(/);
+  for (const file of walk('src')) {
+    assert.doesNotMatch(read(file), /getMainWindows\(\)\s*\[0\]|\.select\(["']zotero-pane["']\)/, file);
+  }
+});
 
 test('§9 update feeds point at valid released HTTPS URLs and complete SHA-512 hashes', (t) => {
   const pkg = readJson('package.json');

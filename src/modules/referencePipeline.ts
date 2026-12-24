@@ -1,3 +1,4 @@
+import { readerForPane } from "./libraryView";
 import { emptyStates } from "./referenceEmptyState";
 import {cacheEnabled, markFresh} from "./cachePolicy";
 import { config } from "../../package.json";
@@ -222,7 +223,7 @@ export async function performReferences(
     details.hidden = false;
   }
   const source = fromCurrentPage && literatureType === "References" ? "PDF" : initialSource;
-  let reader = readerOverride || views.utils.getReader(panel.ownerDocument.defaultView!);
+  let reader = readerOverride || readerForPane(panel, views.utils);
   if (!readerMatchesItem(reader, item)) reader = undefined as any;
   const restoreReferences = cacheOnly && literatureType === "References" && !fromCurrentPage;
   const signature = restoreReferences ? "" : source === "PDF"

@@ -9,6 +9,8 @@ import {
 } from "./graphIcons";
 
 export interface GraphCardContext {
+  owner: object;
+  signal: AbortSignal;
   views: Views;
   win: Window;
   doc: Document;
@@ -88,7 +90,7 @@ export function renderGraphCard(
                     listener: () => {
                       ctx.setNodeState({ state: "selected", paperID: info.identifiers?.paperID as string });
                       if (info.identifiers?.DOI) {
-                        new ztoolkit.Clipboard().addText(info.identifiers.DOI, "text/unicode").copy();
+                        ctx.views.utils.copyText(info.identifiers.DOI, false);
                       }
                     }
                   }
@@ -192,7 +194,7 @@ export function renderGraphCard(
               tipUI && tipUI.clear();
               ctx.setNodeState({ state: "selected", paperID: info.identifiers?.paperID as string });
               if (info.identifiers?.DOI) {
-                new ztoolkit.Clipboard().addText(info.identifiers.DOI, "text/unicode").copy();
+                ctx.views.utils.copyText(info.identifiers.DOI, false);
               }
             }
           }

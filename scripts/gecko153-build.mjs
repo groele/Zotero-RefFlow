@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
 
+export function assertCurrentHostAPIs(file) {
+  const code = readFileSync(file, "utf8");
+  const retired = /\bComponents\.(?:classes|interfaces|utils)\b|\.ownerGlobal\b|\.getSelected(?:LibraryID|Collection)\s*\(|\b(?:Cu|ChromeUtils)\.import\s*\(|["'][^"'\n]*\.jsm["']/;
+  const match = code.match(retired);
+  if (match) throw new Error(file + " contains a retired host API: " + match[0]);
+}
+
 /** d3-color creates its own prototypes; define own properties so frozen
  * Object.prototype members cannot block shadowing constructor/toString. */
 export function gecko153CompatibilityPlugin() {

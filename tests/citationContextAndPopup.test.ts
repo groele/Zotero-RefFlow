@@ -144,7 +144,9 @@ test("registerReaderCitationPopup invalidates open sidebar panes on import and o
 
   let invalidated = 0;
   let refreshed = 0;
+  const hostDoc = { getElementById: () => ({ contains: (node: any) => node === paneBody }), querySelector: () => undefined };
   const paneBody: any = {
+    ownerDocument: hostDoc,
     isConnected: true,
     references: [] as any[],
     getAttribute: (k: string) => (k === "data-refflow-item-id" ? "77" : k === "data-refflow-result-type" ? "References" : ""),
@@ -177,7 +179,7 @@ test("registerReaderCitationPopup invalidates open sidebar panes on import and o
     const appended1: any[] = [];
     handler({
       reader: { itemID: 77 },
-      doc: { defaultView: { document: { getElementById: () => undefined, querySelector: () => undefined } }, createElement: makeNode },
+      doc: { defaultView: { document: hostDoc }, createElement: makeNode },
       params: { annotation: { text: "[1]" } },
       append: (n: any) => appended1.push(n),
     });

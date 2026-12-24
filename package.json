@@ -1,18 +1,18 @@
 {
   "name": "zotero-refflow",
-  "version": "17.4.0",
+  "version": "17.4.1",
   "description": "Discover references, citing works, and related research; derived from Zotero Reference / Ethereal Reference by Polygon / MuiseDestiny.",
   "config": {
     "addonName": "Zotero RefFlow",
     "addonID": "refflow@groele.github.io",
     "addonRef": "refflow",
     "addonInstance": "ZoteroRefFlow",
-    "releaseDate": "2026-12-08",
-    "releaseTag": "v17.4.0",
+    "releaseDate": "2026-12-24",
+    "releaseTag": "v17.4.1",
     "downloadURL": "https://raw.githubusercontent.com/groele/Zotero-RefFlow/main/zotero-refflow.xpi",
     "updateURL": "https://raw.githubusercontent.com/groele/Zotero-RefFlow/main/update.json",
     "issuesURL": "https://github.com/groele/Zotero-RefFlow/issues",
-    "releaseNotesURL": "https://github.com/groele/Zotero-RefFlow/blob/main/docs/releases/v17.4.0.md",
+    "releaseNotesURL": "https://github.com/groele/Zotero-RefFlow/blob/main/docs/releases/v17.4.1.md",
     "upstreamURL": "https://github.com/MuiseDestiny/zotero-reference"
   },
   "main": "src/index.ts",
@@ -24,7 +24,7 @@
     "guard": "node scripts/sync-metrics.mjs && node scripts/architecture-guard.mjs",
     "check:architecture": "node scripts/architecture-guard.mjs",
     "tsc": "tsc --noEmit",
-    "test": "node scripts/test.mjs",
+    "test": "npm run typecheck && node scripts/test.mjs",
     "native:fixtures": "python scripts/make-native-fixtures.py",
     "native:test": "pwsh -NoProfile -File scripts/run-isolated-native.ps1",
     "typecheck": "tsc --noEmit"
@@ -46,12 +46,12 @@
   "devDependencies": {
     "@types/node": "^18.13.0",
     "compressing": "^1.7.0",
-    "yazl": "2.5.1",
     "concurrently": "^7.6.0",
     "cross-env": "^7.0.3",
     "esbuild": "0.28.2",
     "replace-in-file": "^6.3.5",
-    "typescript": "5.9.3",
+    "typescript": "6.0.3",
+    "yazl": "2.5.1",
     "zotero-types": "4.1.3"
   },
   "contributors": [

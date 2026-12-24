@@ -149,7 +149,7 @@ export class BatchImporter {
     const batchID=this.generateBatchId();
     const record:BatchRecord={version:2,parentID:parent.id,libraryID:parent.libraryID,createdIDs:[],relations:[],memberships:[],attachments:[],uses:[],states:{}};
     const result:BatchImportResult={batchId:batchID,total:refs.length,importedCount:0,existingCount:0,failedCount:0,downloadCount:0,downloadFailedCount:0,failures:[]};
-    const progress=new ztoolkit.ProgressWindow(importText('cards-importing-doi','Import references by DOI'),{closeTime:-1}).createLine({text:`0 / ${refs.length}`,type:"default"}).show();
+    const progress=new ztoolkit.ProgressWindow(importText('cards-importing-doi','Import references by DOI'),{closeTime:-1,signal:options.signal}).createLine({text:`0 / ${refs.length}`,type:"default"}).show();
     const collections:number[]=[];
     this.utils.clearLibraryItemCache();
     let initialized=false;

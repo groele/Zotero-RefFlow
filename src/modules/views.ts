@@ -102,7 +102,28 @@ export default class Views {
     if (!win.document.getElementById(`${config.addonRef}-style`)) this.addStyle(win.document);
   }
 
+  public detachLibraryView(view: Element) {
+    for (const body of this.panes) {
+      if (view.contains(body)) this.disposePane(body);
+    }
+  }
+
+  public disposePane(body: HTMLElement) {
+    this.panes.delete(body);
+    cleanupSync(() => BatchImporter.cancelImports(undefined, body));
+    cleanupSync(() => this.referenceTasks.invalidate(body));
+    cleanupSync(() => (body as any)._cancelEnrich?.());
+    cleanupSync(() => (body as any)._cards?.dispose());
+  }
+
   public detachWindow(win: Window) {
+    // Zotero translates the previous menu before MenuManager prunes stale
+    // entries. Drop our cached submenu while its Fluent resource still exists.
+    cleanupSync(() => {
+      for (const menu of win.document.querySelectorAll('menu[data-l10n-id="refflow-multi-menu-title"]')) {
+        menu.remove();
+      }
+    });
     for (const menu of this.menus) {
       if (menu.ownerDocument === win.document) {
         cleanupSync(() => menu.remove());
@@ -111,13 +132,9 @@ export default class Views {
     }
     cleanupSync(() => this.tips.get(win)?.clear());
     this.tips.delete(win);
-    win.document.querySelectorAll(`item-pane-custom-section[data-pane$="-${config.addonRef}-references"] [data-type="body"]`).forEach((body) => {
-      cleanupSync(() => BatchImporter.cancelImports(undefined, body));
-      cleanupSync(() => this.referenceTasks.invalidate(body));
-      cleanupSync(() => (body as any)._cancelEnrich?.());
-      cleanupSync(() => (body as any)._cards?.dispose());
-      this.panes.delete(body as HTMLElement);
-    });
+    for (const body of this.panes) {
+      if (body.ownerDocument === win.document) this.disposePane(body);
+    }
     cleanupSync(() => win.document.getElementById(`${config.addonRef}-style`)?.remove());
     cleanupSync(() => (win.document as any).l10n?.removeResourceIds([`${config.addonRef}-addon.ftl`]));
     cleanupSync(() => this.documentControllers?.get(win.document)?.abort());
@@ -180,6 +197,12 @@ export default class Views {
     if (registered) this.paneID = registered;
   }
 
+  public unregisterReferenceItemPane() {
+    const id = this.paneID;
+    this.paneID = undefined;
+    if (id) cleanupSync(() => Zotero.ItemPaneManager.unregisterSection(id));
+  }
+
   public resetReferencePane(body: Element): void {
     resetReferencePane(this, body);
   }
@@ -209,10 +232,10 @@ export default class Views {
     await cleanupAsync(() => BatchImporter.shutdown());
     cleanupSync(() => this.utils.API.requests.dispose());
     cleanupSync(() => this.utils.API.publisherReferences.dispose());
-    const notifierID = this.notifierID, paneID = this.paneID;
-    this.notifierID = this.paneID = undefined;
+    const notifierID = this.notifierID;
+    this.notifierID = undefined;
     if (notifierID) cleanupSync(() => Zotero.Notifier.unregisterObserver(notifierID));
-    if (paneID) cleanupSync(() => Zotero.ItemPaneManager.unregisterSection(paneID));
+    this.unregisterReferenceItemPane();
     cleanupSync(() => this.unregisterReaderPopup?.());
     this.unregisterReaderPopup = undefined;
     cleanupSync(() => this.cacheMaintenance.dispose());
@@ -244,7 +267,7 @@ export default class Views {
     return importReferencesBatch(this, parent, refs, options, {
       importJobs: this.importJobs,
       importOwnerIDs: this.importOwnerIDs,
-      importOwnerSequence: this.importOwnerSequence,
+      nextOwnerID: () => ++this.importOwnerSequence,
       pendingImports: this.pendingImports,
       getPanes: () => this.panes,
       syncCancelButton: (body) => this.syncCancelButton(body),

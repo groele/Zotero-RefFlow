@@ -8,11 +8,9 @@ import { smartReferences } from "./referencePipeline";
 import { fetchNeighborhoodReferences } from "./referenceNeighborhood";
 import { buildRetrievalSignature, readPaneCachedReferences } from "./referenceSourceFetchers";
 
-const MENU_ID = `${config.addonRef}-multi-item-menu`;
+import type { LibraryContext, LibrarySessions } from "./librarySessions";
 
-function getSelectedRegularItems(win: Window): Zotero.Item[] {
-  const pane = (win as any).ZoteroPane;
-  const items: Zotero.Item[] = typeof pane?.getSelectedItems === "function" ? pane.getSelectedItems() : [];
+function regularItems(items: Zotero.Item[] = []): Zotero.Item[] {
   const seen = new Set<number>();
   const out: Zotero.Item[] = [];
   for (const raw of items) {
@@ -35,11 +33,16 @@ export async function loadOrFetchReferences(
     signal,
     isCurrent: () => !signal.aborted && !views.isDisposed(),
   };
-  const cached = await readPaneCachedReferences(views, item, "Auto", undefined, task as any);
+  const cached = await readPaneCachedReferences(views, item, "Auto", undefined, task);
+  if (!task.isCurrent() || item.deleted) return [];
   if (cached?.references?.length) return cached.references;
-  const result = await smartReferences(views, item, undefined, task as any, true, false, label, false);
+  const sig = await buildRetrievalSignature(views, item, "Auto", undefined);
+  if (!task.isCurrent()) return [];
+  const result = await smartReferences(views, item, undefined, task, true, false, label, false);
+  if (!task.isCurrent() || item.deleted) return [];
+  const confirmed = await buildRetrievalSignature(views, item, "Auto", undefined);
+  if (!task.isCurrent() || item.deleted || sig !== confirmed) return [];
   if (result?.references?.length && views.storage && views.mayPersist(result)) {
-    const sig = await buildRetrievalSignature(views, item, "Auto", undefined);
     await views.storage.set(item, "References-Auto", cacheReferenceResult(result, sig));
   }
   return result?.references || [];
@@ -56,168 +59,113 @@ async function loadOrFetchCitations(
     isCurrent: () => !signal.aborted && !views.isDisposed(),
   };
   const sig = await buildRetrievalSignature(views, item, "Citations", undefined);
-  const fetched = await fetchNeighborhoodReferences(views, item, "Citations", sig, true, task as any, label, false);
+  if (!task.isCurrent() || item.deleted) return [];
+  const fetched = await fetchNeighborhoodReferences(views, item, "Citations", sig, true, task, label, false);
   return fetched?.references || [];
 }
 
-async function runBatchPrefetch(views: Views, win: Window): Promise<void> {
-  const items = getSelectedRegularItems(win);
-  if (items.length < 2) return;
-  const controller = new AbortController();
-  const progress = new ztoolkit.ProgressWindow(getString("multi-prefetch-title") || "RefFlow Batch Prefetch");
+type Action = "prefetch" | "cocite" | "common-citing";
+type MenuContext = _ZoteroTypes.MenuManager.LibraryMenuContext;
+const actions: Action[] = ["prefetch", "cocite", "common-citing"];
+const titles = { prefetch: "multi-prefetch-title", cocite: "multi-cocite-title", "common-citing": "multi-common-citing-title" };
+
+async function runAction(views: Views, context: LibraryContext, items: Zotero.Item[], action: Action) {
+  const { signal, win, view } = context;
+  const current = () => !views.isDisposed() && !win.closed && !signal.aborted;
+  const citations = action === "common-citing";
+  if (citations) items = items.slice(0, 8);
+  const progress = new ztoolkit.ProgressWindow(getString(titles[action]), { window: win, signal, closeTime: -1 });
   progress.createLine({ text: `0 / ${items.length}`, progress: 0 }).show();
-  const dummyLabel = win.document.createElement("span");
-  let loaded = 0;
+  const label = win.document.createElement("span");
+  const sources: SourceReferenceList[] = [];
+  const loaded = new Set<number>();
   let failed = 0;
   try {
-    for (let i = 0; i < items.length; i++) {
-      if (views.isDisposed() || win.closed) {
-        controller.abort();
-        break;
-      }
-      const item = items[i];
+    for (const [i, item] of items.entries()) {
+      if (!current()) return;
+      const title = String(item.getField("title") || "");
       progress.changeLine({
-        text: `${i + 1} / ${items.length} · ${String(item.getField("title") || "").slice(0, 40)}`,
+        text: `${i + 1} / ${items.length} · ${title.slice(0, 40)}`,
         progress: Math.round(((i + 1) / items.length) * 100),
       });
+      let references: ItemBaseInfo[] = [];
       try {
-        const refs = await loadOrFetchReferences(views, item, controller.signal, dummyLabel);
-        if (refs.length) loaded++;
-      } catch (err) {
-        failed++;
-        ztoolkit.log("Batch prefetch item failed", err);
-      }
-    }
-    progress.changeLine({
-      text: getString("multi-prefetch-done", { args: { loaded, total: items.length, failed } })
-        || `Prefetched ${loaded}/${items.length} papers`,
-      progress: 100,
-      type: failed ? "fail" : "success",
-    });
-    if (loaded > 0 && !views.isDisposed() && !win.closed) {
-      const prefetchedIDs = new Set(items.map((it) => it.id));
-      for (const body of views.getPanes()) {
-        if (!body.isConnected || body.hasAttribute("aria-busy")) continue;
-        if ((body as any).references?.length) continue;
-        const paneItemID = Number(body.getAttribute("data-refflow-item-id"));
-        if (!prefetchedIDs.has(paneItemID)) continue;
-        const paneItem = Zotero.Items?.get?.(paneItemID) as Zotero.Item | undefined;
-        if (paneItem?.isRegularItem?.() && !paneItem.deleted) {
-          void views.refreshReferences(body as any, false, false, false, paneItem);
+        if (!item.deleted) {
+          const fetch = citations ? loadOrFetchCitations : loadOrFetchReferences;
+          references = await fetch(views, item, signal, label);
         }
+      } catch (error) {
+        if (!current()) return;
+        failed++;
+        ztoolkit.log("RefFlow batch item failed", error);
       }
+      if (references.length) loaded.add(item.id);
+      if (action !== "prefetch") sources.push({ itemID: item.id, title, references });
     }
-  } finally {
-    progress.startCloseTimer(4000);
-  }
-}
-
-async function runSharedReferences(views: Views, win: Window): Promise<void> {
-  const items = getSelectedRegularItems(win);
-  if (items.length < 2) return;
-  const controller = new AbortController();
-  const progress = new ztoolkit.ProgressWindow(getString("multi-cocite-title") || "RefFlow Shared References");
-  progress.createLine({ text: `0 / ${items.length}`, progress: 0 }).show();
-  const dummyLabel = win.document.createElement("span");
-  const sources: SourceReferenceList[] = [];
-  try {
-    for (let i = 0; i < items.length; i++) {
-      if (views.isDisposed() || win.closed) {
-        controller.abort();
-        break;
-      }
-      const item = items[i];
+    if (!current()) return;
+    if (action === "prefetch") {
       progress.changeLine({
-        text: `${i + 1} / ${items.length} · ${String(item.getField("title") || "").slice(0, 40)}`,
-        progress: Math.round(((i + 1) / items.length) * 100),
+        text: getString("multi-prefetch-done", { args: { loaded: loaded.size, total: items.length, failed } }),
+        progress: 100, type: failed ? "fail" : "success",
       });
-      try {
-        const refs = await loadOrFetchReferences(views, item, controller.signal, dummyLabel);
-        sources.push({ itemID: item.id, title: String(item.getField("title") || ""), references: refs });
-      } catch (err) {
-        sources.push({ itemID: item.id, title: String(item.getField("title") || ""), references: [] });
-        ztoolkit.log("Co-citation fetch failed for item", err);
+      // Never force another provider lookup or overwrite another tab's results.
+      for (const body of views.getPanes()) {
+        if (body.ownerDocument !== win.document || (view && !view.contains(body))) continue;
+        if (!body.isConnected || body.hasAttribute("aria-busy") || (body as any).references?.length) continue;
+        if (body.getAttribute("data-refflow-type") !== "References") continue;
+        const id = Number(body.getAttribute("data-refflow-item-id"));
+        if (!loaded.has(id)) continue;
+        const item = Zotero.Items.get(id);
+        if (item && !item.deleted && current()) await views.refreshReferences(body as any, true, false, false, item, undefined, true);
       }
+      return;
     }
+    const entries = citations ? computeCommonCitingWorks(sources, 2) : computeSharedReferences(sources, 2);
+    await openCoCitationDialog(views, win, items, entries, citations ? "citing" : "references");
   } finally {
-    progress.startCloseTimer(1500);
+    progress.startCloseTimer(signal.aborted ? 0 : action === "prefetch" ? 4000 : 1500);
   }
-  if (views.isDisposed() || win.closed) return;
-  const entries = computeSharedReferences(sources, 2);
-  await openCoCitationDialog(views, win, items, entries, "references");
 }
 
-async function runCommonCitingWorks(views: Views, win: Window): Promise<void> {
-  const items = getSelectedRegularItems(win).slice(0, 8);
-  if (items.length < 2) return;
-  const controller = new AbortController();
-  const progress = new ztoolkit.ProgressWindow(getString("multi-common-citing-title") || "RefFlow Common Citing Works");
-  progress.createLine({ text: `0 / ${items.length}`, progress: 0 }).show();
-  const dummyLabel = win.document.createElement("span");
-  const sources: SourceReferenceList[] = [];
-  try {
-    for (let i = 0; i < items.length; i++) {
-      if (views.isDisposed() || win.closed) {
-        controller.abort();
-        break;
-      }
-      const item = items[i];
-      progress.changeLine({
-        text: `${i + 1} / ${items.length} · ${String(item.getField("title") || "").slice(0, 40)}`,
-        progress: Math.round(((i + 1) / items.length) * 100),
-      });
-      try {
-        const citing = await loadOrFetchCitations(views, item, controller.signal, dummyLabel);
-        sources.push({ itemID: item.id, title: String(item.getField("title") || ""), references: citing });
-      } catch (err) {
-        sources.push({ itemID: item.id, title: String(item.getField("title") || ""), references: [] });
-        ztoolkit.log("Common citing works fetch failed for item", err);
-      }
-    }
-  } finally {
-    progress.startCloseTimer(1500);
-  }
-  if (views.isDisposed() || win.closed) return;
-  const entries = computeCommonCitingWorks(sources, 2);
-  await openCoCitationDialog(views, win, items, entries, "citing");
-}
-
-export function attachMultiItemMenu(views: Views, win: Window): () => void {
-  const doc: any = win.document;
-  const itemMenu = doc.getElementById("zotero-itemmenu");
-  if (!itemMenu || typeof doc.createXULElement !== "function") return () => {};
-  doc.getElementById(MENU_ID)?.remove();
-
-  const controller = new (win as any).AbortController() as AbortController;
-  const menu = doc.createXULElement("menu");
-  menu.id = MENU_ID;
-  menu.setAttribute("label", config.addonName || "Zotero RefFlow");
-  const popup = doc.createXULElement("menupopup");
-
-  const prefetchItem = doc.createXULElement("menuitem");
-  prefetchItem.setAttribute("label", getString("multi-menu-prefetch") || "Batch Prefetch Reference Cache");
-  prefetchItem.addEventListener("command", () => { void runBatchPrefetch(views, win); }, { signal: controller.signal });
-
-  const cociteItem = doc.createXULElement("menuitem");
-  cociteItem.setAttribute("label", getString("multi-menu-cocite") || "Find Shared References (Co-Citations)");
-  cociteItem.addEventListener("command", () => { void runSharedReferences(views, win); }, { signal: controller.signal });
-
-  const commonCitingItem = doc.createXULElement("menuitem");
-  commonCitingItem.setAttribute("label", getString("multi-menu-common-citing") || "Find Common Citing Works (Frontier)");
-  commonCitingItem.addEventListener("command", () => { void runCommonCitingWorks(views, win); }, { signal: controller.signal });
-
-  popup.append(prefetchItem, cociteItem, commonCitingItem);
-  menu.append(popup);
-  itemMenu.append(menu);
-
-  const onShowing = () => {
-    const count = getSelectedRegularItems(win).length;
-    menu.hidden = count < 2;
+/** One native registration handles all current and future windows. */
+export function registerMultiItemMenu(views: Views, sessions: LibrarySessions): () => void {
+  const active = new WeakMap<LibraryContext, Set<Action>>();
+  const resolve = (ctx: MenuContext) => {
+    const win = ctx.menuElem?.ownerDocument?.defaultView;
+    return win ? sessions.commandContext(win, ctx.tabID) : undefined;
   };
-  itemMenu.addEventListener("popupshowing", onShowing, { signal: controller.signal });
-
-  return () => {
-    controller.abort();
-    menu.remove();
-  };
+  const menuID = Zotero.MenuManager.registerMenu({
+    menuID: "multi-item-menu",
+    pluginID: config.addonID,
+    target: "main/library/item",
+    menus: [{
+      menuType: "submenu",
+      l10nID: "refflow-multi-menu-title",
+      onShowing(_event, ctx) {
+        ctx.setVisible(Boolean(resolve(ctx)) && regularItems(ctx.items).length >= 2);
+      },
+      menus: actions.map(action => ({
+        menuType: "menuitem" as const,
+        l10nID: `refflow-multi-menu-${action}`,
+        onShowing(_event: Event, ctx: MenuContext) {
+          const context = resolve(ctx);
+          ctx.setEnabled(Boolean(context && !active.get(context)?.has(action)));
+        },
+        onCommand(_event: Event, ctx: MenuContext) {
+          const context = resolve(ctx);
+          if (!context || context.signal.aborted || views.isDisposed()) return;
+          const items = regularItems(ctx.items);
+          const running = active.get(context) ?? new Set<Action>();
+          if (items.length < 2 || running.has(action)) return;
+          active.set(context, running);
+          running.add(action);
+          void runAction(views, context, items, action)
+            .catch(error => { if (!context.signal.aborted) Zotero.logError(error); })
+            .finally(() => running.delete(action));
+        }
+      }))
+    }]
+  });
+  if (!menuID) throw new Error("RefFlow multi-item menu registration failed");
+  return () => { Zotero.MenuManager.unregisterMenu(menuID); };
 }

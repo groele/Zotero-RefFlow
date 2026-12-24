@@ -315,11 +315,8 @@ export function registerReferenceItemPane(views: Views): string | undefined {
       }
     },
     onDestroy: ({ body }) => {
-      BatchImporter.cancelImports(undefined, body);
-      views.getPanes().delete(body as HTMLElement);
       emptyStates.delete(body);
-  views.referenceTasks.invalidate(body);
-      (body as any)._cards?.dispose();
+      views.disposePane(body as HTMLElement);
     }
   });
 

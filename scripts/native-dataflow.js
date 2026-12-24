@@ -37,7 +37,7 @@ await test('item notifications update card match and retraction without refetchi
 const paper=id=>({paperId:id,title:'Official provider fixture '+id,externalIds:{DOI:'10.1234/'+id},authors:[{name:'Fixture Author'}],year:2024});
 await test('missing primary indexes still reach official Semantic Scholar references',async()=>{
   const original=Zotero.HTTP.request,urls=[];api.requests.clearCache();
-  Zotero.HTTP.request=async(_method,url)=>{urls.push(url);return url.includes('api.semanticscholar.org/graph/v1/paper/DOI:')?{status:200,response:{data:[{citedPaper:paper('retained')}]}}:{status:404,response:{error:'Controlled missing'}};};
+  Zotero.HTTP.request=async(_method,url)=>{urls.push(url);return decodeURIComponent(url).startsWith('https://api.semanticscholar.org/graph/v1/paper/DOI:10.1234/native-fallback/references?')?{status:200,response:{data:[{citedPaper:paper('retained')}]}}:{status:404,response:{error:'Controlled missing'}};};
   try{const result=await api.getReferenceList('10.1234/native-fallback');check(result.references.length===1&&result.references[0].sources.includes('SemanticScholar'),'Fallback provider lost');check(urls.some(url=>url.includes('/references?')),'Official reference endpoint unused');return {source:result.source,count:result.references.length,official:true};}
   finally{Zotero.HTTP.request=original;api.requests.clearCache();}
 });
