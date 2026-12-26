@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.5.4** · 设置页采用 BridgeFlow 横向标签，进入「存储维护」即可查看备份位置、策略和记录。[使用说明](docs/releases/v17.5.4.md)
+> **Zotero RefFlow 17.5.5** · 备份目录精简为一层，兼容旧版恢复。 [v17.5.5](docs/releases/v17.5.5.md)
 
 [简体中文](README.md) · [English](README.en.md)
 
