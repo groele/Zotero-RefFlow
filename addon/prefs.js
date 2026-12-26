@@ -76,3 +76,11 @@ pref("extensions.zotero.__addonRef__.unpaywallEmail", "");
 pref("extensions.zotero.__addonRef__.autoEnrichPdfDOIs", false);
 pref("extensions.zotero.__addonRef__.readerSelectionPopup", true);
 pref("extensions.zotero.__addonRef__.tipAutoFetchAbstract", false);
+
+pref("extensions.zotero.__addonRef__.backup.auto", true);
+pref("extensions.zotero.__addonRef__.backup.root", "");
+pref("extensions.zotero.__addonRef__.backup.hours", 24);
+pref("extensions.zotero.__addonRef__.backup.keep", 11);
+pref("extensions.zotero.__addonRef__.backup.includeCache", false);
+pref("extensions.zotero.__addonRef__.backup.lastCheck", "");
+pref("extensions.zotero.__addonRef__.backup.status", "");

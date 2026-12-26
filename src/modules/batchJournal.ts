@@ -1,7 +1,7 @@
 import { type BatchRecord, validateBatchRecord } from "./batchOwnership";
 
 interface JournalEntry {batchID:string;parentKey:string;record:BatchRecord;itemKeys:Record<string,string>;}
-interface JournalFile {version:1;pending:boolean;entries:JournalEntry[];}
+export interface JournalFile {version:1;pending:boolean;entries:JournalEntry[];}
 const clone=<T>(value:T):T=>JSON.parse(JSON.stringify(value));
 export class JournalUnavailableError extends Error {constructor(public readonly state:'unknown-pending'|'invalid',message:string){super(message);this.name='JournalUnavailableError';}}
 export class JournalCommitPendingError extends Error {constructor(public readonly cause:unknown){super('The database committed; local batch evidence still needs finalization. Retry saving the journal without importing again.');this.name='JournalCommitPendingError';}}
@@ -47,6 +47,59 @@ export class BatchJournal {
     const file=await this.io.readJSON(this.filename);
     if(JSON.stringify(file)!==JSON.stringify({...this.committedRecovery,pending:true}))throw new Error('Pending recovery evidence changed; original file preserved');
     await this.write({...this.committedRecovery,pending:false});this.committedRecovery=undefined;
+  }
+  /** Serialize snapshot reads and additive recovery with all import and undo jobs. */
+  public withEvidence<T>(run:(current:JournalFile, exists:boolean, merge:(incoming:JournalFile)=>Promise<number>)=>Promise<T>) {
+    const task = this.queue.catch(()=>{}).then(async()=>{
+      if (this.committedRecovery) throw new Error("Journal finalization is pending");
+      const current = await this.load();
+      const exists = await this.io.exists(this.filename);
+      const merge = async (incoming: JournalFile) => {
+        if (incoming.version !== 1 || incoming.pending !== false) throw new Error("Pending journal");
+        this.validateEntries(incoming);
+        const before = JSON.stringify(current);
+        const id = (entry:JournalEntry) => entry.record.libraryID + ":" + entry.batchID;
+        const seen = new Map(current.entries.map(row => [id(row),row]));
+        const additions: JournalEntry[] = [];
+        for (const entry of incoming.entries) {
+          const existing = seen.get(id(entry));
+          if (existing) {
+            if (JSON.stringify(entry)!==JSON.stringify(existing)) throw new Error("Conflicting local batch");
+            continue;
+          }
+          const parent = await Zotero.Items.getAsync(entry.record.parentID);
+          if (!parent || parent.libraryID!==entry.record.libraryID || parent.key!==entry.parentKey)
+            throw new Error("Batch parent changed");
+          const ids = [...this.itemIDs(entry.record)];
+          const loaded = await Zotero.Items.getAsync(ids);
+          for (const item of loaded) {
+            if (item && (item.libraryID!==entry.record.libraryID || item.key!==entry.itemKeys[item.id]))
+              throw new Error("Batch identity changed");
+          }
+          additions.push(entry);
+        }
+        if (!additions.length) return 0;
+        if (exists!==await this.io.exists(this.filename) || before!==JSON.stringify(await this.load()))
+          throw new Error("Journal changed during recovery");
+        const next = {...current, entries:[...current.entries,...additions]};
+        await this.write(next);
+        try {
+          if (JSON.stringify(await this.load())!==JSON.stringify(next)) throw new Error("Journal verification failed");
+        } catch (error) {
+          // A third-party edit must not be replaced by our earlier snapshot.
+          const actual=await this.io.readJSON(this.filename);
+          if (JSON.stringify(actual)===JSON.stringify(next)) {
+            if(exists) await this.write(current);
+            else await this.io.remove(this.filename);
+          }
+          throw error;
+        }
+        return additions.length;
+      };
+      return run(current,exists,merge);
+    });
+    this.queue=task.then(()=>undefined,()=>undefined);
+    return task;
   }
   public retryCommitted(){const task=this.queue.catch(()=>{}).then(async()=>{if(!this.committedRecovery)throw new Error('No in-process commit evidence; automatic recovery is unavailable');await this.resumeKnownCommit();});this.queue=task;return task;}
   public async diagnostics(libraryID?:number){

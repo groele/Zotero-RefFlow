@@ -1,6 +1,7 @@
 import { config } from "../../package.json";
 import { bindTabNavigation } from "./prefs/tabNavigation";
 import { bindCacheMaintenancePanel } from "./prefs/cacheMaintenancePanel";
+import { bindBackupPanel } from "./prefs/backupPanel";
 import { bindServicePanel } from "./prefs/servicePanel";
 import { bindPreferenceDependencies, setStatusFeedback } from "./prefs/dependencies";
 
@@ -37,6 +38,7 @@ export function bindCachePreferences(win: Window) {
     onSaved,
     () => refreshDependencies(),
   );
+  bindBackupPanel(root,win,signal);
   const servicePanel = bindServicePanel(root, win, signal, onSaved);
   const deps = bindPreferenceDependencies(
     root,

@@ -1,5 +1,6 @@
 import { config } from "../package.json";
 import { registerPrefsScripts, registerPrefs, unregisterPrefs } from "./modules/prefs";
+import {startRefBackup, stopRefBackup} from "./modules/refBackup";
 import Views from "./modules/views";
 import { LibrarySessions } from "./modules/librarySessions";
 import type { LibraryView } from "./modules/libraryView";
@@ -70,6 +71,7 @@ function initializeViews(): Promise<Views> {
     catch (error) { Zotero.logError(error instanceof Error ? error : new Error(String(error))); }
     try { registerGraphPane(); }
     catch (error) { Zotero.logError(error instanceof Error ? error : new Error(String(error))); }
+    startRefBackup(views.storage);
     return views;
   })().catch(async error => {
     if (!shuttingDown) {
@@ -135,6 +137,7 @@ async function onShutdown(): Promise<void> {
   for (const dispose of [...addon.data.preferenceCleanups]) cleanupSync(dispose);
   addon.data.preferenceCleanups.clear();
   delete addon.data.prefs;
+  await cleanupAsync(stopRefBackup);
   await cleanupAsync(unregisterPrefs);
   await cleanupAsync(() => activeViews?.shutdown());
   activeViews = undefined;

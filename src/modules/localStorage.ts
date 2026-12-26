@@ -231,6 +231,56 @@ export default class LocalStorage {
       finally { this.notify(); }
     });
   }
+  /** Export from the same queue as normal cache edits; only add missing papers on recovery. */
+  async withBackup<T>(run:(source:Record<string,unknown>, add:(papers:Record<string,{data:Record<string,any>}>)=>Promise<number>)=>Promise<T>) {
+    await this.flush();
+    return this.serialized(async()=>{
+      const files=this.files;
+      if (!files || this.disposed || this.dirty) throw new Error("Cache unavailable or changed");
+      const source: Record<string,unknown> = {};
+      for (const key of Object.keys(this.entries)) {
+        const data = await files.read(key);
+        source[key]={schema:1,itemKey:key,data};
+      }
+      const additions = new Map<string,string>();
+      const add = async (papers:Record<string,{data:Record<string,any>}>) => {
+        const usage=this.cacheUsage;
+        let bytes = usage.bytes;
+        for(const [key,paper] of Object.entries(papers)) {
+          if (this.entries[key]) continue;
+          const [library,itemKey]=key.split(":");
+          const owner = await Zotero.Items.getByLibraryAndKeyAsync(Number(library),itemKey);
+          if (!owner || owner.deleted) continue;
+          const data=Object.fromEntries(Object.entries(paper.data).filter(([field,v])=>!this.expired?.(field,v)));
+          if(!Object.keys(data).length) continue;
+          const text=files.encode(key,data);
+          const size=utf8Bytes(text);
+          bytes+=size;
+          if (size>this.options.entryMaxBytes || bytes>usage.maxBytes || additions.size+usage.items>=usage.maxItems)
+            throw new Error("Restored cache would exceed limits");
+          await files.io.makeDirectory(PathUtils.join(files.directory,library),{ignoreExisting:true});
+          await files.io.writeUTF8(files.paperPath(key),text,{mode:"create",flush:true});
+          additions.set(key,text);
+          if(await files.io.readUTF8(files.paperPath(key))!==text) throw new Error("Cache verification failed");
+          this.entries[key]=indexEntry(data,size,Date.now(),(await files.io.stat(files.paperPath(key))).lastModified);
+        }
+        if(additions.size) await files.writeIndex(this.entries);
+        return additions.size;
+      };
+      try {
+        return await run(source,add);
+      } catch(error) {
+        for (const [key,text] of additions) {
+          delete this.entries[key];
+          if(await files.io.readUTF8(files.paperPath(key))===text) await files.remove(key);
+        }
+        if(additions.size) await files.writeIndex(this.entries);
+        throw error;
+      } finally {
+        if(additions.size) this.notify();
+      }
+    });
+  }
   async dispose() {
     this.disposed = true;
     try { await this.flush(); } finally { this.listeners.clear(); }

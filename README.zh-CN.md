@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.4.1 已发布**。修复 Zotero 11 多文库标签中图谱缺失、定位跳转和任务相互干扰的问题。[查看更新说明](docs/releases/v17.4.1.md)
+> **Zotero RefFlow 17.5.0** 在「存储与关于」中新增独立的批次记录备份、可选引用缓存和安全恢复。[使用说明](docs/releases/v17.5.0.md)
 
 [简体中文](README.md) · [English](README.en.md)
 

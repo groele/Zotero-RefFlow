@@ -387,6 +387,47 @@
 
     <!-- Tab 6: Storage, Maintenance & About -->
     <html:section id="zrf-panel-maintenance" class="zrf-panel" role="tabpanel" aria-labelledby="zrf-tab-maintenance" data-zrf-panel="maintenance" hidden="hidden">
+      <html:div class="zrf-card zrf-backup">
+        <html:h2 class="zrf-card-title" data-l10n-id="backup-heading"></html:h2>
+        <html:p class="zrf-field-hint" data-l10n-id="backup-description"></html:p>
+        <html:div class="zrf-path-block">
+          <html:label for="__addonRef__-backup-path" data-l10n-id="backup-location"></html:label>
+          <html:input type="text" id="__addonRef__-backup-path" class="zrf-text-input" readonly="readonly" />
+          <html:div class="zrf-path-row">
+            <html:button class="zrf-btn-secondary" type="button" id="__addonRef__-backup-choose" data-l10n-id="backup-choose"></html:button>
+            <html:button class="zrf-btn-secondary" type="button" id="__addonRef__-backup-default" data-l10n-id="backup-default"></html:button>
+            <html:button class="zrf-btn-secondary" type="button" id="__addonRef__-backup-open" data-l10n-id="backup-open"></html:button>
+          </html:div>
+        </html:div>
+        <html:div class="zrf-check-grid-2">
+          <html:label class="zrf-backup-check"><html:input type="checkbox" id="__addonRef__-backup-auto" /><html:span data-l10n-id="backup-auto"></html:span></html:label>
+          <html:label class="zrf-backup-check"><html:input type="checkbox" id="__addonRef__-backup-includeCache" /><html:span data-l10n-id="backup-includeCache"></html:span></html:label>
+        </html:div>
+        <html:div class="zrf-field-grid-2 zrf-backup-limits">
+          <html:div class="zrf-field-card">
+            <html:label for="__addonRef__-backup-hours" data-l10n-id="backup-hours"></html:label>
+            <html:input id="__addonRef__-backup-hours" class="zrf-num-input" type="number" min="1" max="168" step="1" />
+          </html:div>
+          <html:div class="zrf-field-card">
+            <html:label for="__addonRef__-backup-keep" data-l10n-id="backup-keep"></html:label>
+            <html:input id="__addonRef__-backup-keep" class="zrf-num-input" type="number" min="2" max="100" step="1" />
+          </html:div>
+        </html:div>
+        <html:div class="zrf-path-block">
+          <html:label for="__addonRef__-backup-history" data-l10n-id="backup-history"></html:label>
+          <html:div class="zrf-path-row">
+            <html:select id="__addonRef__-backup-history" class="zrf-text-input" disabled="disabled"></html:select>
+            <html:button class="zrf-btn-secondary" type="button" id="__addonRef__-backup-refresh" data-l10n-id="backup-refresh"></html:button>
+          </html:div>
+          <html:p class="zrf-field-hint" data-l10n-id="backup-policy"></html:p>
+          <html:div class="zrf-path-row">
+            <html:button class="zrf-btn-secondary" type="button" id="__addonRef__-backup-run" data-l10n-id="backup-run"></html:button>
+            <html:button class="zrf-btn-secondary" type="button" id="__addonRef__-backup-verify" data-l10n-id="backup-verify" disabled="disabled"></html:button>
+            <html:button class="zrf-btn-secondary" type="button" id="__addonRef__-backup-restore" data-l10n-id="backup-restore" disabled="disabled"></html:button>
+          </html:div>
+          <html:p class="zrf-field-hint" id="__addonRef__-backup-status" role="status" aria-live="polite" data-l10n-id="backup-idle"></html:p>
+        </html:div>
+      </html:div>
       <html:div class="zrf-card">
         <html:h2 class="zrf-card-title" data-l10n-id="caption-save"></html:h2>
         <html:div id="zrf-off-cache" class="zrf-disabled-banner" hidden="hidden">
@@ -457,7 +498,7 @@
             <html:div class="zrf-maint-info">
               <html:div class="zrf-maint-head">
                 <html:span class="zrf-maint-name" data-l10n-id="cache-status-heading"></html:span>
-                <html:code class="zrf-maint-file">refflow-cache/index.json</html:code>
+                <html:code class="zrf-maint-file">refflow-reference-cache/index.json</html:code>
               </html:div>
               <html:p id="__addonRef__-cache-usage" class="zrf-maint-desc" role="status" aria-live="polite" data-l10n-id="cache-usage-loading"></html:p>
               <html:p class="zrf-maint-desc" data-l10n-id="cache-cleanup-help"></html:p>

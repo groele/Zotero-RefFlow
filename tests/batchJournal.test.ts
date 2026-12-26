@@ -122,3 +122,27 @@ test("diagnostics use the same owner validation as subsequent transactions",asyn
     assert.equal((await journal.diagnostics(2)).state,"invalid");
   } finally {f.restore();}
 });
+
+test("backup recovery is additive and rejects concurrent changes or reused identity",async()=>{
+  const f=fixture();
+  try {
+    const journal=new BatchJournal();
+    await journal.transaction(()=>journal.put(f.parent,"ref_batch_owned",f.record));
+    const original=clone(f.file);
+    f.file={version:1,pending:false,entries:[]};
+    f.child.key="CHANGED";
+    await assert.rejects(journal.withEvidence((_before,_exists,merge)=>merge(original)),/identity changed/);
+    assert.equal(f.file.entries.length,0);
+    f.child.key="CHILD001";
+    await assert.rejects(journal.withEvidence(async(_before,_exists,merge)=>{
+      f.file=clone(original);
+      return merge(original);
+    }),/changed during recovery/);
+    f.file={version:1,pending:false,entries:[]};
+    assert.equal(await journal.withEvidence((_before,_exists,merge)=>merge(original)),1);
+    assert.equal(await journal.withEvidence((_before,_exists,merge)=>merge(original)),0);
+    assert.deepEqual(f.file,original);
+    f.file={...original,pending:true};
+    await assert.rejects(journal.withEvidence(async()=>{}),/interrupted transaction/);
+  }finally{f.restore();}
+});

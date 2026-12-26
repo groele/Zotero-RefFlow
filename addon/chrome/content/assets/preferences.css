@@ -372,3 +372,16 @@
   #zotero-prefpane-refflow .zrf-maint-row { flex-direction: column; align-items: stretch; gap: 8px; }
   #zotero-prefpane-refflow .zrf-maint-btns { justify-content: flex-start; }
 }
+
+/* The backup area remains available when the retrieval cache is disabled. */
+#zotero-prefpane-refflow .zrf-backup { display:flex; flex-direction:column; gap:13px; }
+#zotero-prefpane-refflow .zrf-backup .zrf-field-hint { font-size:13px; line-height:1.6; margin:0; }
+#zotero-prefpane-refflow .zrf-backup-check { display:flex; align-items:center; gap:8px; min-width:0; }
+#zotero-prefpane-refflow .zrf-backup-check input { width:16px; height:16px; margin:0; flex:none; accent-color:var(--zrf-p-accent); }
+#zotero-prefpane-refflow .zrf-backup-limits { margin-inline-start:24px; }
+#zotero-prefpane-refflow .zrf-backup .zrf-text-input { font-size:14px; min-width:0; width:100%; flex:1 1 auto; }
+#zotero-prefpane-refflow .zrf-backup .zrf-path-row select { flex:1 1 240px; }
+#zotero-prefpane-refflow .zrf-backup .zrf-btn-secondary { font-size:14px; }
+#zotero-prefpane-refflow #refflow-backup-run { color:#fff; background:#245ac7; border-color:#245ac7; }
+#zotero-prefpane-refflow #refflow-backup-status { color:var(--zrf-p-accent); }
+#zotero-prefpane-refflow #refflow-backup-status[data-level="error"] { color:var(--zrf-p-err); }

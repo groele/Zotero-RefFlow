@@ -57,6 +57,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $prefs=@"
 user_pref("extensions.zotero.dataDir", $(ConvertTo-Json $data -Compress));
 user_pref("extensions.zotero.useDataDir", true);
+user_pref("extensions.zotero.refflow.backup.root", $(ConvertTo-Json (Join-Path $testRoot 'isolated-backups') -Compress));
 user_pref("extensions.autoDisableScopes", 0);
 user_pref("extensions.enabledScopes", 15);
 user_pref("extensions.update.enabled", false);
