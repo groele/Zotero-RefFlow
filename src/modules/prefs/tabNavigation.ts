@@ -19,6 +19,11 @@ export function bindTabNavigation(
     for (const panel of panels) {
       const hidden = panel.getAttribute("data-zrf-panel") !== tabId;
       panel.hidden = hidden;
+      if (!hidden && !panel.hasAttribute?.("data-visited")) {
+        const first = panel.querySelector?.("details");
+        if (first) first.open = true;
+        panel.setAttribute("data-visited", "true");
+      }
       panel.toggleAttribute?.("hidden", hidden);
     }
   };

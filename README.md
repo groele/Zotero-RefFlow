@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.5.3** 校验快照创建时间，按毫秒排列同秒记录，隔离七款插件的备份目录。[使用说明](docs/releases/v17.5.3.md)
+> **Zotero RefFlow 17.5.4** · 设置页采用 BridgeFlow 横向标签，进入「存储维护」即可查看备份位置、策略和记录。[使用说明](docs/releases/v17.5.4.md)
 
 # Zotero RefFlow
 
@@ -8,7 +8,7 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![当前版本](https://img.shields.io/badge/version-17.5.3-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.5.3) · [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-245ac7?style=flat-square)](https://www.zotero.org/) · [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-475569?style=flat-square)](LICENSE) · [下载 XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.5.3/zotero-refflow.xpi) · [问题反馈](https://github.com/groele/Zotero-RefFlow/issues)
+[![当前版本](https://img.shields.io/badge/version-17.5.4-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.5.4) · [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-245ac7?style=flat-square)](https://www.zotero.org/) · [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-475569?style=flat-square)](LICENSE) · [下载 XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.5.4/zotero-refflow.xpi) · [问题反馈](https://github.com/groele/Zotero-RefFlow/issues)
 
 [核心能力](#features) · [安装与上手](#installation) · [高阶检索语法](#search) · [设置与数据源](#settings) · [兼容性与验证](#compatibility) · [开发指南](#development) · [Zotero Flow 系列](#series) · [许可与致谢](#license)
 
@@ -37,7 +37,7 @@ Zotero RefFlow 面向深度文献调研与论文精读场景，为 **Zotero 10 ~
 ## 安装与快速上手
 
 ### 安装插件
-1. 下载 [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.5.3/zotero-refflow.xpi)（版本 **17.5.3**，请勿下载源码压缩包）。
+1. 下载 [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.5.4/zotero-refflow.xpi)（版本 **17.5.4**，请勿下载源码压缩包）。
 2. 在 Zotero 打开 **工具 → 附加组件**，点击右上角齿轮图标选择 **从文件安装附加组件**。
 3. 选中下载的 `.xpi` 文件完成安装并按提示重启 Zotero。
 
@@ -87,7 +87,7 @@ Zotero RefFlow 面向深度文献调研与论文精读场景，为 **Zotero 10 ~
 
 | 项目 | 说明 |
 |---|---|
-| 当前插件版本 | 17.5.3 |
+| 当前插件版本 | 17.5.4 |
 | 声明兼容的 Zotero 版本 | `10.0` 至 `12.*` |
 | 工程与质量验证 | 473 项自动化测试、14 项架构检查和 23 项 Zotero 11.0 隔离备份测试通过。全仓 117 个源码模块均不超过 360 行。 |
 
@@ -107,7 +107,7 @@ $env:REFFLOW_NO_PROMOTE = "1"
 npm run build-prod
 ```
 
-- [数据源与接口规范](docs/DATAFLOW-AND-API-SPEC.md) · [最新版本说明 (v17.5.3)](docs/releases/v17.5.3.md) · [v17.4.0 说明](docs/releases/v17.4.0.md) · [产品档案](docs/brand/PRODUCT.md) · [发布标签规范](docs/release-tag-policy.md)
+- [数据源与接口规范](docs/DATAFLOW-AND-API-SPEC.md) · [最新版本说明 (v17.5.4)](docs/releases/v17.5.4.md) · [v17.4.0 说明](docs/releases/v17.4.0.md) · [产品档案](docs/brand/PRODUCT.md) · [发布标签规范](docs/release-tag-policy.md)
 
 ---
 

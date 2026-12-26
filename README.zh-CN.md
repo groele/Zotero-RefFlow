@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.5.3** 校验快照创建时间，按毫秒排列同秒记录，隔离七款插件的备份目录。[使用说明](docs/releases/v17.5.3.md)
+> **Zotero RefFlow 17.5.4** · 设置页采用 BridgeFlow 横向标签，进入「存储维护」即可查看备份位置、策略和记录。[使用说明](docs/releases/v17.5.4.md)
 
 [简体中文](README.md) · [English](README.en.md)
 

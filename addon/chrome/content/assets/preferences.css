@@ -523,3 +523,121 @@
   flex: 1 1 100% !important;
 }
 #zotero-prefpane-refflow .zrf-path-block:has(#refflow-cache-path) button { font-size: 14px; padding: 4px 12px; min-height: 32px; border-radius: 6px; margin: 0; }
+
+/* BridgeFlow preferences. Keep host search and hidden panels authoritative. */
+#zotero-prefpane-refflow {
+  --pane-blue: var(--accent-blue, light-dark(#245eb7, #85baff));
+  --pane-rule: color-mix(in srgb, currentColor 11%, transparent);
+  box-sizing: border-box;
+  container-type: inline-size;
+  width: min(100%, 780px);
+  min-width: 0;
+  margin-inline: auto;
+  padding: 10px 14px 22px;
+  font: 14px/1.5 system-ui, "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  color: var(--fill-primary, light-dark(#1f2328, #eee));
+}
+#zotero-prefpane-refflow [role="tablist"]:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px 4px;
+  padding: 0;
+  margin: 0 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--pane-rule);
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+#zotero-prefpane-refflow [role="tablist"] [role="tab"] {
+  display: block;
+  appearance: none;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 0 -1px;
+  padding: 7px 3px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--fill-secondary, light-dark(#58616c, #bcc1cb));
+  font: inherit;
+  font-weight: 500;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+#zotero-prefpane-refflow [role="tablist"] [role="tab"]:hover { background: color-mix(in srgb, currentColor 4%, transparent); }
+#zotero-prefpane-refflow [role="tablist"] [role="tab"][aria-selected="true"] {
+  color: var(--pane-blue);
+  border-bottom-color: currentColor;
+  background: color-mix(in srgb, var(--pane-blue) 8%, transparent);
+  font-weight: 600;
+}
+#zotero-prefpane-refflow [role="tab"]:focus-visible, #zotero-prefpane-refflow details.zrf-card > summary:focus-visible {
+  outline: 2px solid var(--pane-blue);
+  outline-offset: -2px;
+}
+#zotero-prefpane-refflow [role="tabpanel"][hidden] { display: none !important; }
+#zotero-prefpane-refflow [role="tabpanel"]:not([hidden]) { display: flex; flex-direction: column; gap: 10px; }
+#zotero-prefpane-refflow details.zrf-card {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 2.2%, transparent);
+  box-shadow: none;
+}
+#zotero-prefpane-refflow details.zrf-card > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -16px;
+  padding: 12px 16px;
+  min-height: 0;
+  list-style: none;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+#zotero-prefpane-refflow details.zrf-card > summary::after {
+  content: "";
+  position: static;
+  flex: none;
+  box-sizing: content-box;
+  width: 7px;
+  height: 7px;
+  margin-inline-start: auto;
+  background: none;
+  border: 0;
+  border-inline-end: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(45deg);
+  opacity: .75;
+}
+#zotero-prefpane-refflow details.zrf-card[open] > summary::after { transform: rotate(225deg); }
+#zotero-prefpane-refflow details.zrf-card > summary:hover { background: color-mix(in srgb, var(--pane-blue) 7%, transparent); }
+#zotero-prefpane-refflow details.zrf-card > summary :is(h2, .jf-card-title) { margin: 0; font: inherit; color: inherit; }
+#zotero-prefpane-refflow details.zrf-card > :is(.mindflow-card-body, .jf-card-body, .rf-setting-group-body, groupbox) {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+#zotero-prefpane-refflow details.zrf-card[open] { padding-bottom: 12px; }
+#zotero-prefpane-refflow details.zrf-card:has(.flow-storage)[open] { padding-bottom: 0; }
+#zotero-prefpane-refflow details.zrf-card .flow-storage { margin: 0; padding-inline: 0; }
+@container (max-width: 630px) {
+  #zotero-prefpane-refflow [role="tablist"] [role="tab"] { font-size: 13px; }
+}
+@container (max-width: 410px) {
+  #zotero-prefpane-refflow [role="tablist"]:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
