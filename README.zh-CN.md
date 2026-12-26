@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.5.1** 统一备份位置、自动备份和恢复操作，恢复前先校验所选记录。[使用说明](docs/releases/v17.5.1.md)
+> **Zotero RefFlow 17.5.3** 校验快照创建时间，按毫秒排列同秒记录，隔离七款插件的备份目录。[使用说明](docs/releases/v17.5.3.md)
 
 [简体中文](README.md) · [English](README.en.md)
 
