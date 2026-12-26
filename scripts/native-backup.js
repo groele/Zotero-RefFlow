@@ -26,7 +26,7 @@ try {
   Zotero.Prefs.set("refflow.backup.keep",7);
   expect(get("keep").value==="7","custom retention takes precedence");
   expect(!!pref.Cc&&!!pref.Ci&&!!pref.browsingContext,"native picker environment");
-  await wait(()=>get("history").options.length===1);
+  await wait(()=>get("history").options.length===1 && !!get("history").value);
   const owner=(await io.getChildren(PathUtils.join(root,"RefFlow","backups")))[0];
   const automatic=await io.readJSON(PathUtils.join(owner,"snapshots",get("history").value,"manifest.json"));
   expect(automatic.kind==="auto"&&automatic.files.length===1&&automatic.files[0].path==="refflow-batch-journal-v1.json","automatic journal-only startup snapshot");
@@ -37,7 +37,7 @@ try {
   expect(Zotero.Prefs.get("refflow.backup.includeCache"),"cache opt-in");
   const action=async name=>{
     get(name).click();
-    await wait(()=>!get(name).disabled);
+    await wait(()=>!get("run").disabled);
     report.status=get("status").getAttribute("data-l10n-id");
     return report.status;
   };
@@ -50,7 +50,9 @@ try {
   const dest=PathUtils.join(snapshots,id,"data","reference-cache.json");
   const text=await io.readUTF8(dest);
   expect(!text.includes("test-only-private")&&text.includes("Example"),"filtered payload");
+  expect(get("restore").disabled,"restore locked before verification");
   expect(await action("verify")==="refflow-backup-valid","checksum");
+  expect(!get("restore").disabled,"verified selection can be restored");
   await cache.clearAll();await cache.flush();
   await io.writeJSON(journal,{version:1,pending:false,entries:[]});
   const confirm=pref.confirm;
@@ -63,6 +65,7 @@ try {
   expect((await io.readJSON(journal)).entries.length===1,"journal recovered");
   expect((await cache.getAsync(item,"References-PDF"))?.signature==="example","cache recovered");
   expect(get("history").options.length===3,"safety snapshot");
+  expect(get("restore").disabled,"refresh invalidates prior verification");
   await io.writeUTF8(dest,text+" ");
   get("history").value=id;
   expect(await action("verify")==="refflow-backup-blocked","tamper rejected");

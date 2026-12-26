@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.5.0** adds local batch backups, optional reference caches and additive recovery. [Usage notes](docs/releases/v17.5.0.md)
+> **Zotero RefFlow 17.5.1** uses a consistent backup panel with verification before recovery. [Details](docs/releases/v17.5.1.md)
 
 # Zotero RefFlow
 
@@ -8,7 +8,7 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Release](https://img.shields.io/badge/version-17.5.0-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.5.0) · [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-245ac7?style=flat-square)](https://www.zotero.org/) · [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-475569?style=flat-square)](LICENSE) · [Download XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.5.0/zotero-refflow.xpi) · [Report an issue](https://github.com/groele/Zotero-RefFlow/issues)
+[![Release](https://img.shields.io/badge/version-17.5.1-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.5.1) · [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-245ac7?style=flat-square)](https://www.zotero.org/) · [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-475569?style=flat-square)](LICENSE) · [Download XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.5.1/zotero-refflow.xpi) · [Report an issue](https://github.com/groele/Zotero-RefFlow/issues)
 
 [Key Features](#features) · [Installation & Quick Start](#installation) · [Search Predicates](#search) · [Settings & Sources](#settings) · [Compatibility & Validation](#compatibility) · [Development](#development) · [Zotero Flow Series](#series) · [License & Attribution](#license)
 
@@ -36,7 +36,7 @@ Built for **Zotero 10 – 12**, Zotero RefFlow provides provenance-preserving di
 
 ## Installation & Quick Start
 
-1. Download [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.5.0/zotero-refflow.xpi) for version **17.5.0**. Choose the XPI file from the release assets.
+1. Download [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.5.1/zotero-refflow.xpi) for version **17.5.1**. Choose the XPI file from the release assets.
 2. In Zotero, open **Tools → Add-ons**, click the gear menu, and choose **Install Add-on From File**.
 3. Select the `.xpi` file and restart Zotero when prompted.
 
@@ -79,9 +79,9 @@ Configure six preference tabs under **Zotero → Settings → Zotero RefFlow**: 
 
 | Item | Scope |
 |---|---|
-| Current add-on version | 17.5.0 |
+| Current add-on version | 17.5.1 |
 | Declared Zotero range | `10.0` through `12.*` |
-| Verification | 473 automated tests, 14 architecture checks and 20 isolated Zotero 11.0 backup checks passed. The 360-line limit holds for all 117 source modules. |
+| Verification | 473 automated tests, 14 architecture checks and 23 isolated Zotero 11.0 backup checks passed. The 360-line limit holds for all 117 source modules. |
 
 ---
 
@@ -99,7 +99,7 @@ $env:REFFLOW_NO_PROMOTE = "1"
 npm run build-prod
 ```
 
-- [Dataflow and API Spec](docs/DATAFLOW-AND-API-SPEC.md) · [Release Notes (v17.5.0)](docs/releases/v17.5.0.md) · [v17.4.0 Notes](docs/releases/v17.4.0.md) · [Product Profile](docs/brand/PRODUCT.md) · [Release Tag Policy](docs/release-tag-policy.md)
+- [Dataflow and API Spec](docs/DATAFLOW-AND-API-SPEC.md) · [Release Notes (v17.5.1)](docs/releases/v17.5.1.md) · [v17.4.0 Notes](docs/releases/v17.4.0.md) · [Product Profile](docs/brand/PRODUCT.md) · [Release Tag Policy](docs/release-tag-policy.md)
 
 ---
 

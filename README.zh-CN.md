@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.5.0** 在「存储与关于」中新增独立的批次记录备份、可选引用缓存和安全恢复。[使用说明](docs/releases/v17.5.0.md)
+> **Zotero RefFlow 17.5.1** 统一备份位置、自动备份和恢复操作，恢复前先校验所选记录。[使用说明](docs/releases/v17.5.1.md)
 
 [简体中文](README.md) · [English](README.en.md)
 

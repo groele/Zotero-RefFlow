@@ -12,7 +12,7 @@ export function bindBackupPanel(root:Element,win:Window,signal:AbortSignal) {
   const status=field("status");
   const button=(name:string)=>field<HTMLButtonElement>(name);
   const doc=win.document;
-  let busy=false,generation=0;
+  let busy=false,generation=0,verified="";
 
   const show=(name:string,args:Record<string,string|number>={})=>{
     if(signal.aborted) return;
@@ -33,10 +33,11 @@ export function bindBackupPanel(root:Element,win:Window,signal:AbortSignal) {
     for(const name of ["hours","keep"]) field(name).disabled=busy||!settings.automatic;
     for(const name of ["auto","includeCache","choose","default","open","run","refresh"]) field(name).disabled=busy;
     history.disabled=busy||!history.value;
-    for(const name of ["verify","restore"]) button(name).disabled=history.disabled;
+    for(const name of ["verify","restore"]) button(name).disabled=history.disabled || (name==="restore" && verified!==history.value);
   };
   const refresh=async()=>{
     const current=++generation;
+    verified="";
     const was=history.value;
     history.replaceChildren();
     sync();
@@ -44,8 +45,16 @@ export function bindBackupPanel(root:Element,win:Window,signal:AbortSignal) {
     if(signal.aborted||current!==generation) return;
     for(const value of list) {
       const option=doc.createElementNS("http://www.w3.org/1999/xhtml","option") as HTMLOptionElement;
-      option.value=option.textContent=value;
+      option.value=value;
+      const stamp=value.slice(0,16).replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, "$1-$2-$3T$4:$5:$6Z");
+      option.textContent=new Date(stamp).toLocaleString()+" · "+value.slice(-6);
       history.append(option);
+    }
+    if(!list.length){
+      const empty=doc.createElementNS("http://www.w3.org/1999/xhtml","option") as HTMLOptionElement;
+      empty.value="";
+      empty.setAttribute("data-l10n-id",id("flow-empty-list"));
+      history.append(empty);
     }
     if(list.includes(was)) history.value=was;
     sync();
@@ -59,7 +68,7 @@ export function bindBackupPanel(root:Element,win:Window,signal:AbortSignal) {
   };
   const bind=(name:string,action:()=>Promise<void>)=>{
     button(name).addEventListener("click",async()=>{
-      if(busy||signal.aborted) return;
+      if(busy||signal.aborted||button(name).disabled) return;
       busy=true; sync(); show("working");
       try {await action();}
       catch {show(name==="restore"||name==="verify"?"blocked":"error");}
@@ -96,14 +105,23 @@ export function bindBackupPanel(root:Element,win:Window,signal:AbortSignal) {
     await refresh();
     stored();
   });
-  bind("refresh",async()=>{await refresh();show("count",{count:history.options.length});});
+  bind("refresh",async()=>{await refresh();show("count",{count:history.value?history.options.length:0});});
+  history.addEventListener("change",()=>{
+    verified="";
+    show("flow-selection");
+    sync();
+  },{signal});
   for(const name of ["verify","restore"]) bind(name,async()=>{
-    const preview=await inspectBackup(history.value,backupSettings().root);
-    if(signal.aborted)return;
+    const current=generation, selected=history.value;
+    if(!selected || (name==="restore" && verified!==selected)) return;
+    verified="";
+    const preview=await inspectBackup(selected,backupSettings().root);
+    if(signal.aborted||current!==generation||history.value!==selected)return;
     const args={journals:preview.journals,papers:preview.papers};
-    if(name==="verify"){show("valid",args);return;}
+    if(name==="verify"){verified=selected;show("valid",args);return;}
     const message=await (doc as any).l10n.formatValue(id("confirm"),{...args,snapshot:preview.id});
-    if(signal.aborted || !message || message===id("confirm") || !win.confirm(message)){show("cancelled");return;}
+    if(signal.aborted || current!==generation || history.value!==selected || !message || message===id("confirm")) return;
+    if(!win.confirm(message)){verified=selected;show("cancelled");return;}
     const result=await restoreRefBackup(preview);
     await refresh();
     show("restored",{papers:result.addedPapers,journals:result.addedEntries});
