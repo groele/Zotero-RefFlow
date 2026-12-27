@@ -1,3 +1,4 @@
+import { prepareBatchReferences } from './batchResolution';
 import batchJournal,{JournalCommitPendingError} from "./batchJournal";
 import BatchRollback from "./batchRollback";
 import CitationVerifier from "./verifier";
@@ -127,12 +128,24 @@ export class BatchImporter {
 
   public static importAll(parent:Zotero.Item,refs:ItemBaseInfo[],options:BatchImportOptions={}):Promise<BatchImportResult> {
     // Freeze the operation's destination and source evidence at invocation.
-    const originalRefs=[...refs];
-    refs=refs.map(ref=>({...ref,identifiers:{...ref.identifiers},authors:[...(ref.authors||[])]}));
+    const originalRefs=[...refs], originalKeys=refs.map(workIdentity);
+    refs=refs.map(ref=>({...ref,_item:undefined,identifiers:{...ref.identifiers},authors:[...(ref.authors||[])]}));
     options={...options,collections:[...new Set(options.collections??parent.getCollections?.()??[])],relatedParents:options.relatedParents?[...options.relatedParents]:undefined};
     const controller=new AbortController(),stop=()=>controller.abort();options.signal?.addEventListener('abort',stop,{once:true});if(options.signal?.aborted)stop();
     const timer=globalThis.setTimeout(stop,Math.max(1,options.budgetMs??300000));this.sessions.set(controller,{parentID:parent.id,owner:options.owner});
-    const job=this.serial(parent.libraryID,()=>this.importBatch(parent,refs,{downloadOA:true,createSubCollection:true,createManifestNote:true,...options,signal:controller.signal})).then(result=>{refs.forEach((ref,index)=>{if(ref._item)originalRefs[index]._item=ref._item;if(ref.identifiers?.DOI&&!originalRefs[index].identifiers?.DOI){originalRefs[index].identifiers={...originalRefs[index].identifiers,DOI:ref.identifiers.DOI};}});return result;}).finally(()=>{
+    const job=this.serial(parent.libraryID,()=>this.importBatch(parent,refs,{
+      downloadOA:true,createSubCollection:true,createManifestNote:true,...options,signal:controller.signal
+    })).then(result=>{
+      refs.forEach((ref,index)=>{
+        const original=originalRefs[index];
+        if(workIdentity(original)!==originalKeys[index])return;
+        if(ref._item)original._item=ref._item;
+        if(ref.identifiers?.DOI&&!original.identifiers?.DOI){
+          original.identifiers={...original.identifiers,DOI:ref.identifiers.DOI};
+        }
+      });
+      return result;
+    }).finally(()=>{
       globalThis.clearTimeout(timer);options.signal?.removeEventListener('abort',stop);this.sessions.delete(controller);this.jobs.delete(job);
     });this.jobs.add(job);return job;
   }
@@ -151,7 +164,7 @@ export class BatchImporter {
     const result:BatchImportResult={batchId:batchID,total:refs.length,importedCount:0,existingCount:0,failedCount:0,downloadCount:0,downloadFailedCount:0,failures:[]};
     const progress=new ztoolkit.ProgressWindow(importText('cards-importing-doi','Import references by DOI'),{closeTime:-1,signal:options.signal}).createLine({text:`0 / ${refs.length}`,type:"default"}).show();
     const collections:number[]=[];
-    this.utils.clearLibraryItemCache();
+    this.utils.clearLibraryItemCache(new Set([parent.libraryID]));
     let initialized=false;
     const validateDestination=async()=>{
       this.checkStopped(options.signal);
@@ -183,50 +196,17 @@ export class BatchImporter {
       const seen=new Map<string,Zotero.Item>();
       const failed=new Map<string,{reason:string;code?:ImportErrorCode}>();
       const downloads=new Map<number,{url:string;item:Zotero.Item}>();
-      const preResolved=new Map<string,{metadata?:any;error?:any}>();
-      const pendingResolve:Array<{ref:ItemBaseInfo;identity:string}>=[];
-      const queuedIdentities=new Set<string>();
-      for(const ref of refs){
-        const id=workIdentity(ref);
-        if(queuedIdentities.has(id))continue;
-        queuedIdentities.add(id);
-        if(!this.utils.findFastMatch?.(ref,parent.libraryID))pendingResolve.push({ref,identity:id});
-      }
-      if(pendingResolve.length){
-        let cursor=0,resolvedDone=0;
-        const workerCount=Math.min(3,pendingResolve.length);
-        const preWorker=async()=>{
-          while(cursor<pendingResolve.length){
-            this.checkStopped(options.signal);
-            const entry=pendingResolve[cursor++];
-            const ref=entry.ref;
-            let doi=CitationVerifier.normalizeDOI(ref.identifiers?.DOI);
-            try{
-              if(!doi&&options.resolveMissingDOI&&(ref.title||ref.text)?.trim()){
-                const queryTitle=(ref.title||ref.text)!.trim();
-                if(queryTitle.length>=6){
-                  try{
-                    const resolved=await this.utils.API?.resolveWork(queryTitle,ref.authors?.[0],ref.year,options.signal);
-                    const resolvedDoi=resolved?.doi||(resolved as any)?.DOI;
-                    if(resolvedDoi){ref.identifiers=ref.identifiers||{};ref.identifiers.DOI=resolvedDoi;if(resolved&&!ref.oaUrl&&resolved.oaUrl)ref.oaUrl=resolved.oaUrl;doi=CitationVerifier.normalizeDOI(resolvedDoi);}
-                  }catch(e:any){if(e?.name==='AbortError'||options.signal?.aborted)throw e;}
-                }
-              }
-              this.checkStopped(options.signal);
-              if(doi){
-                const metadata=await this.translatedMetadata(doi,options.translatorTimeoutMs??20000,options.signal);
-                preResolved.set(entry.identity,{metadata});
-              }else{preResolved.set(entry.identity,{});}
-            }catch(error:any){if(error?.name==='AbortError'||options.signal?.aborted)throw error;preResolved.set(entry.identity,{error});}
-            resolvedDone++;
-            progress.changeLine({text:`${resolvedDone} / ${pendingResolve.length} · ${doi||'metadata'}`,progress:50*resolvedDone/Math.max(1,pendingResolve.length)});
-          }
-        };
-        await Promise.all(Array.from({length:workerCount},()=>preWorker()));
-      }
+      const preResolved = await prepareBatchReferences(refs, {
+        utils: this.utils, libraryID: parent.libraryID, resolveMissingDOI: options.resolveMissingDOI,
+        signal: options.signal, checkStopped: () => this.checkStopped(options.signal),
+        translate: doi => this.translatedMetadata(doi, options.translatorTimeoutMs ?? 20000, options.signal),
+        progress: (done, total, doi) => progress.changeLine({
+          text: done + ' / ' + total + ' · ' + (doi || 'metadata'), progress: 50 * done / total,
+        }),
+      });
       for(let index=0;index<refs.length;index++) {
         this.checkStopped(options.signal);
-        const ref=refs[index];let doi=CitationVerifier.normalizeDOI(ref.identifiers?.DOI);
+        const ref=refs[index];const doi=CitationVerifier.normalizeDOI(ref.identifiers?.DOI);
         const identity=workIdentity(ref);
         progress.changeLine({text:`${index+1} / ${refs.length}`,progress:50+50*(index+1)/Math.max(1,refs.length)});
         try {
@@ -235,12 +215,8 @@ export class BatchImporter {
           let item=seen.get(identity) || await this.utils.searchLibraryItem({...ref,_item:undefined},parent.libraryID);
           let isNew=!item;
           if(!item) {
-            const pre=preResolved.get(identity);
+            const pre=preResolved.get(ref);
             if(pre?.error)throw pre.error;
-            if(!doi&&options.resolveMissingDOI&&!pre&&(ref.title||ref.text)?.trim()){
-              const queryTitle=(ref.title||ref.text)!.trim();
-              if(queryTitle.length>=6){try{const resolved=await this.utils.API?.resolveWork(queryTitle,ref.authors?.[0],ref.year,options.signal);const resolvedDoi=resolved?.doi||(resolved as any)?.DOI;if(resolvedDoi){ref.identifiers=ref.identifiers||{};ref.identifiers.DOI=resolvedDoi;if(resolved&&!ref.oaUrl&&resolved.oaUrl)ref.oaUrl=resolved.oaUrl;doi=CitationVerifier.normalizeDOI(resolvedDoi);}}catch(e:any){if(e?.name==='AbortError'||options.signal?.aborted)throw e;}}
-            }
             if(!doi&&!options.allowMetadataWithoutDOI)throw new ImportError('no-doi','No DOI available; this reference was not imported. Add its identifier in Zotero manually');
             if(!doi&&!(ref.title||ref.text)?.trim())throw new Error('Reference has no usable metadata');
             progress.changeLine({text:`${index+1} / ${refs.length} · DOI: ${doi||'metadata'}`});
@@ -325,7 +301,7 @@ export class BatchImporter {
       progress.changeHeadline(importText('cards-import-complete','Import complete'));progress.changeLine({text:importSummaryText(result),type:result.failedCount||result.downloadFailedCount?"fail":"success"});
       return result;
     } catch(error:any){progress.changeHeadline(importText('cards-import-cancelled','Import stopped; completed changes can be rolled back'));if(error?.name==='AbortError')return {...result,cancelled:true};throw error;}
-    finally {progress.startCloseTimer(4000);this.utils.clearLibraryItemCache();}
+    finally {progress.startCloseTimer(4000);this.utils.clearLibraryItemCache(new Set([parent.libraryID]));}
   }
 
   private static manifestHTML(parent:Zotero.Item,refs:ItemBaseInfo[],batchID:string):string {

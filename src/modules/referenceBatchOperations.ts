@@ -27,7 +27,10 @@ export async function importReferencesBatch(
   if (parent && typeof parent.isEditable === "function" && !parent.isEditable()) {
     throw new Error(getString("cards-library-readonly") || "Item library is read-only");
   }
-  const copyRefs = [...refs];
+  const originals = [...refs];
+  const copyRefs: ItemBaseInfo[] = originals.map(ref => ({
+    ...ref, _item: undefined, identifiers: { ...ref.identifiers }, authors: [...(ref.authors || [])],
+  }));
   const opts = { downloadOA: true, createSubCollection: true, createManifestNote: true, ...options };
   let ownerID = 0;
   if (opts.owner) {
@@ -37,10 +40,11 @@ export async function importReferencesBatch(
       ctx.importOwnerIDs.set(opts.owner, ownerID);
     }
   }
+  const identities = copyRefs.map(workIdentity);
   const key = JSON.stringify([
     parent.libraryID,
     parent.id,
-    copyRefs.map(workIdentity),
+    identities,
     opts.collections ?? parent.getCollections(),
     (opts.relatedParents || []).map((item: Zotero.Item) => item.id),
     Boolean(opts.createSubCollection),
@@ -48,14 +52,25 @@ export async function importReferencesBatch(
     Boolean(opts.downloadOA),
     Boolean(opts.allowMetadataWithoutDOI),
     Boolean(opts.resolveMissingDOI),
+    String(opts.autoTag || "").trim(),
     opts.translatorTimeoutMs ?? 20000,
     opts.budgetMs ?? 300000,
     ownerID
   ]);
+  const publish = (rows: ItemBaseInfo[]) => {
+    originals.forEach((ref, index) => {
+      if (workIdentity(ref) !== identities[index]) return;
+      const source = rows[index];
+      if (source._item) ref._item = source._item;
+      if (!ref.identifiers?.DOI && source.identifiers?.DOI) {
+        ref.identifiers = { ...ref.identifiers, DOI: source.identifiers.DOI };
+      }
+    });
+  };
   const pending = ctx.importJobs.get(key);
   if (pending && !opts.signal) {
     const result = await pending.job;
-    copyRefs.forEach((ref, index) => { ref._item = pending.refs[index]._item; });
+    publish(pending.refs);
     return result;
   }
   const panels = [...ctx.getPanes()].filter(
@@ -78,7 +93,9 @@ export async function importReferencesBatch(
   }
   if (!opts.signal) ctx.importJobs.set(key, { job, refs: copyRefs });
   try {
-    return await job;
+    const result = await job;
+    publish(copyRefs);
+    return result;
   } finally {
     if (ctx.importJobs.get(key)?.job === job) ctx.importJobs.delete(key);
     for (const body of panels) {

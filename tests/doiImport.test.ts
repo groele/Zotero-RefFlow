@@ -35,6 +35,85 @@ async function fixture(run:(ctx:any)=>Promise<void>){
  finally{Object.assign(z,saved);tool.ProgressWindow=oldProgress;(BatchImporter as any)._utils=oldUtils;}
 }
 const opts={downloadOA:false,createSubCollection:false,createManifestNote:false};
+test('shared jobs update matching callers only when another caller changes its DOI mid-flight',async()=>fixture(async c=>{
+ const views:any=Object.create(Views.prototype);
+ Object.assign(views,{disposed:false,panes:new Set(),importJobs:new Map()});
+ (BatchImporter as any)._utils.API={resolveWork:async()=>({doi:'10.1234/one'})};
+ let release:any;
+ c.setTranslate(()=>new Promise(resolve=>release=resolve));
+ const changed=row(),stable=row();
+ const one=views.importReferences(c.parent,[changed],{...opts,resolveMissingDOI:true});
+ const two=views.importReferences(c.parent,[stable],{...opts,resolveMissingDOI:true});
+ while(!release)await new Promise(resolve=>setTimeout(resolve,0));
+ changed.identifiers.DOI='10.1234/changed';
+ release([{DOI:'10.1234/one',title:'Stable result'}]);
+ const [first,second]=await Promise.all([one,two]);
+ assert.equal(first.batchId,second.batchId);
+ assert.equal(c.counts().lookups,1);
+ assert.equal(changed._item,undefined);
+ assert.equal(changed.identifiers.DOI,'10.1234/changed');
+ assert.equal(stable._item,c.items[0]);
+ assert.equal(stable.identifiers.DOI,'10.1234/one');
+}));
+test('cold batches check local matches before sending titles or requesting native metadata',async()=>fixture(async c=>{
+ const existing=new c.z.Item();
+ existing.setField('DOI','10.1234/one');
+ existing.setField('title','Provider short title');
+ await existing.save();
+ let titleRequests=0;
+ (BatchImporter as any)._utils.API={resolveWork:async()=>{titleRequests++;return {doi:'10.1234/one'};}};
+ const refs=[row(),row('10.1234/one')];
+ const result=await BatchImporter.importAll(c.parent,refs,{...opts,resolveMissingDOI:true});
+ assert.equal(result.existingCount,2);
+ assert.equal(titleRequests,0);
+ assert.equal(c.counts().lookups,0);
+ assert.ok(refs.every(r=>r._item===existing));
+}));
+test('resolved aliases and a known DOI share native metadata and preserve row identity',async()=>fixture(async c=>{
+ let titleRequests=0;
+ (BatchImporter as any)._utils.API={resolveWork:async()=>{titleRequests++;return {doi:'https://doi.org/10.1234/ONE'};}};
+ const refs=[row(),row(),row('10.1234/one')];
+ const result=await BatchImporter.importAll(c.parent,refs,{...opts,resolveMissingDOI:true});
+ assert.equal(titleRequests,1);
+ assert.equal(c.counts().lookups,1);
+ assert.equal(result.importedCount,1);
+ assert.equal(result.existingCount,2);
+ assert.ok(refs.every(r=>r.identifiers.DOI==='10.1234/one'&&r._item===c.items[0]));
+}));
+test('a DOI discovered from a title is checked locally again before any translation',async()=>fixture(async c=>{
+ const existing=new c.z.Item();
+ existing.setField('DOI','10.1234/one');
+ existing.setField('title','Different local title');
+ await existing.save();
+ (BatchImporter as any)._utils.API={resolveWork:async()=>({doi:'10.1234/one'})};
+ const refs=[row()];
+ const result=await BatchImporter.importAll(c.parent,refs,{...opts,resolveMissingDOI:true});
+ assert.equal(result.existingCount,1);
+ assert.equal(refs[0]._item,existing);
+ assert.equal(c.counts().lookups,0);
+}));
+test('resolved DOI failures are shared once without silently retrying or writing',async()=>fixture(async c=>{
+ (BatchImporter as any)._utils.API={resolveWork:async()=>({doi:'10.1234/one'})};
+ c.setTranslate(async()=>[]);
+ const refs=[row(),row()];
+ const result=await BatchImporter.importAll(c.parent,refs,{...opts,resolveMissingDOI:true});
+ assert.equal(result.failedCount,2);
+ assert.equal(c.counts().lookups,1);
+ assert.equal(c.counts().writes,0);
+ assert.ok(result.failures.every(f=>f.code==='identity'&&f.doi==='10.1234/one'));
+}));
+test('cancelling in local lookup starts no external requests or writes',async()=>fixture(async c=>{
+ const ctrl=new AbortController();
+ const utils=(BatchImporter as any)._utils;
+ let titleRequests=0;
+ utils.searchLibraryItem=async()=>{ctrl.abort();return undefined;};
+ utils.API={resolveWork:async()=>{titleRequests++;return {doi:'10.1234/one'};}};
+ const result=await BatchImporter.importAll(c.parent,[row()],{...opts,resolveMissingDOI:true,signal:ctrl.signal});
+ assert.equal(result.cancelled,true);
+ assert.equal(titleRequests,0);
+ assert.equal(c.counts().lookups,0);
+ assert.equal(c.counts().writes,0);
+}));
 test('an OA attempt returning no attachment is reported as a download failure',async()=>fixture(async c=>{
  c.z.Attachments={importFromURL:async()=>undefined};
  const result=await BatchImporter.importAll(c.parent,[{...row('10.1234/one'),oaUrl:'https://oa.test/paper.pdf'}],{...opts,downloadOA:true});

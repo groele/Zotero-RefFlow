@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.5.5** · 备份目录精简为一层，兼容旧版恢复。 [v17.5.5](docs/releases/v17.5.5.md)
+> **Zotero RefFlow 17.5.6** · 批量导入先查本地文库，自动补出的 DOI 与已有 DOI 共用一次原生查询。 [v17.5.6](docs/releases/v17.5.6.md)
 
 [简体中文](README.md) · [English](README.en.md)
 
