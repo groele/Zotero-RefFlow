@@ -172,9 +172,9 @@ export class BatchImporter {
         throw new ImportError('destination','Import destination is no longer editable; retry after selecting an available item');
       for(const id of options.collections||[]){
         const col=Number.isSafeInteger(id)&&id>0?await Zotero.Collections.getAsync(id):undefined;
-        if(!col||col.deleted||col.libraryID!==record.libraryID)throw new ImportError('destination','Import collection is unavailable or belongs to another library; select a valid collection and retry');
+        this.checkStopped(options.signal);
+        if(!col||col.id!==id||col.deleted||col.libraryID!==record.libraryID)throw new ImportError('destination','Import collection is unavailable or belongs to another library; select a valid collection and retry');
       }
-      this.checkStopped(options.signal);
     };
     // Runs inside the first successful item's transaction. A failed first save
     // must not leave an empty collection or a journal claiming a completed batch.
@@ -191,7 +191,23 @@ export class BatchImporter {
       initialized=true;
     };
     try {
-      this.checkStopped(options.signal);
+      // Check the frozen destination once before starting any online resolution.
+      // A later change is still caught by the row and transaction checks below.
+      try {
+        await validateDestination();
+      } catch (error) {
+        this.checkStopped(options.signal);
+        if ((error as Error)?.name === 'AbortError') throw error;
+        const reason = error instanceof ImportError ? error.message : 'Cannot read the import destination. Select a valid collection and retry';
+        result.failures = refs.map((ref,index) => ({
+          index, code:'destination', reason, title:ref.title||ref.text||'',
+          doi:CitationVerifier.normalizeDOI(ref.identifiers?.DOI)||'',
+        }));
+        result.failedCount = refs.length;
+        progress.changeHeadline(importText('cards-import-complete','Import complete'));
+        progress.changeLine({ text:importSummaryText(result), type:'fail' });
+        return result;
+      }
       await this.transaction(parent.libraryID,async()=>{this.checkStopped(options.signal);await this.migrateRecords(parent.libraryID,parent,options.signal);this.checkStopped(options.signal);});
       const seen=new Map<string,Zotero.Item>();
       const failed=new Map<string,{reason:string;code?:ImportErrorCode}>();

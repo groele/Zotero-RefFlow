@@ -239,3 +239,32 @@ test('resolveMissingDOI resolves federated DOI when DOI is missing and completes
  assert.equal(ref.identifiers.DOI,'10.1234/one');
  assert.equal(c.items[0].getField('title'),'Native full title');
 }));
+
+for (const invalid of ['deleted', 'foreign', 'wrong ID', 'missing', 'unavailable']) {
+ test('invalid destination blocks all title and DOI requests before preparation: '+invalid,async()=>fixture(async c=>{
+  let titleRequests=0, checks=0;
+  (BatchImporter as any)._utils.API={resolveWork:async()=>{titleRequests++;return {doi:'10.1234/one'};}};
+  c.z.Collections={getAsync:async(id:number)=>{
+   checks++;
+   if(invalid==='unavailable')throw new Error('Cannot open collection');
+   if(invalid==='missing')return false;
+   return {id:invalid==='wrong ID'?999:id,deleted:invalid==='deleted',libraryID:invalid==='foreign'?2:1};
+  }};
+  const refs=[row(),row('10.1234/one'),row('10.1234/one')];
+  const result=await BatchImporter.importAll(c.parent,refs,{...opts,collections:[8],resolveMissingDOI:true,createSubCollection:true});
+  assert.equal(titleRequests,0);
+  assert.deepEqual(c.counts(),{lookups:0,writes:0,collectionCreates:0});
+  assert.deepEqual(result.failures.map(f=>[f.index,f.code]),[[0,'destination'],[1,'destination'],[2,'destination']]);
+  assert.equal(result.failedCount,3);
+  assert.equal(checks,1);
+  assert.equal(refs[0].identifiers.DOI,undefined);
+ }));
+}
+test('cancellation while checking the destination stops the remaining checks and every lookup',async()=>fixture(async c=>{
+ const abort=new AbortController(); const asked:number[]=[];
+ c.z.Collections={getAsync:async(id:number)=>{asked.push(id);abort.abort();return {id,libraryID:1};}};
+ const result=await BatchImporter.importAll(c.parent,[row('10.1234/one')],{...opts,signal:abort.signal,collections:[8,9]});
+ assert.equal(result.cancelled,true);
+ assert.deepEqual(asked,[8]);
+ assert.deepEqual(c.counts(),{lookups:0,writes:0,collectionCreates:0});
+}));

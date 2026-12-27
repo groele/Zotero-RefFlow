@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.5.6** · 批量导入先查本地文库，自动补出的 DOI 与已有 DOI 共用一次原生查询。 [v17.5.6](docs/releases/v17.5.6.md)
+> **Zotero RefFlow 17.5.7** · 导入前先检查目标分类。目标失效时逐条保留失败记录，不启动题名查询或 DOI 翻译器。 [v17.5.7](docs/releases/v17.5.7.md)
 
 [简体中文](README.md) · [English](README.en.md)
 
