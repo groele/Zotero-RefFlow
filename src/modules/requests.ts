@@ -9,7 +9,7 @@ import {encodeData,utf8Bytes} from "./jsonData";
 import {SharedRequestScheduler} from './requestScheduler';
 
 export interface RequestOptions { timeoutMs?: number; budgetMs?: number; retryDelayMs?: number; cacheTTL?: number; maxConcurrent?: number; maxQueued?: number; cacheMaxBytes?:number; cacheEntryMaxBytes?:number; }
-interface Flight {promise:Promise<any>;controller:AbortController;consumers:number;settled:boolean;}
+interface Flight {promise:Promise<string | undefined>;controller:AbortController;consumers:number;settled:boolean;}
 
 export default class Requests {
   private static scheduler=new SharedRequestScheduler();
@@ -67,17 +67,31 @@ export default class Requests {
   }
 
   /** A caller can cancel its subscription without aborting other panes' work. */
-  private shared(key:string,signal:AbortSignal|undefined,run:(signal:AbortSignal)=>Promise<any>):Promise<any> {
+  private shared(
+    cacheKey: string, cacheable: boolean, signal: AbortSignal | undefined,
+    run: (signal: AbortSignal) => Promise<unknown>
+  ): Promise<any> {
+    const generation = this.cacheGeneration;
+    const key = `${generation}:${cacheable ? 'cache' : 'fresh'}:${cacheKey}`;
     let flight=this.inFlight.get(key);
     if(flight?.controller.signal.aborted)flight=undefined;
     if(flight)this.metrics.deduplicated++;
     else {
       const Controller=globalThis.AbortController;
       const controller:AbortController=new Controller();
-      flight={controller,consumers:0,settled:false,promise:Promise.resolve()};
+      flight={controller,consumers:0,settled:false,promise:Promise.resolve(undefined)};
       const entry=flight;
       this.inFlight.set(key,entry);
-      entry.promise=run(controller.signal).finally(()=>{entry.settled=true;if(this.inFlight.get(key)===entry)this.inFlight.delete(key);});
+      // Snapshot the transport result once. The cache only stores immutable text,
+      // and each live subscriber parses its own copy without sharing Zotero items.
+      entry.promise = run(controller.signal).then(value => {
+        if (value === undefined || controller.signal.aborted || this.disposed) return undefined;
+        const encoded = encodeData(value);
+        if (encoded !== undefined && cacheable && generation === this.cacheGeneration) {
+          this.storeEncoded(cacheKey, encoded);
+        }
+        return encoded;
+      }).finally(()=>{entry.settled=true;if(this.inFlight.get(key)===entry)this.inFlight.delete(key);});
     }
     const entry=flight;
     entry.consumers++;
@@ -87,7 +101,9 @@ export default class Requests {
       const abort=()=>{if(cleanup()){this.metrics.cancellations++;resolve(undefined);}};
       signal?.addEventListener('abort',abort,{once:true});
       if(signal?.aborted)abort();
-      entry.promise.then(value=>{if(cleanup()){const encoded=encodeData(value);resolve(encoded===undefined?value:JSON.parse(encoded));}},error=>{if(cleanup())reject(error);});
+      entry.promise.then(encoded => {
+        if (cleanup()) resolve(encoded === undefined ? undefined : JSON.parse(encoded));
+      }, error => { if (cleanup()) reject(error); });
     });
   }
 
@@ -154,7 +170,10 @@ export default class Requests {
   public setCache(key: string, value: any): void {
     if(this.disposed) return;
     const encoded=encodeData(value);
-    if(encoded===undefined)return;
+    if (encoded !== undefined) this.storeEncoded(key, encoded);
+  }
+
+  private storeEncoded(key: string, encoded: string): void {
     const bytes=utf8Bytes(encoded)+utf8Bytes(key);
     if(bytes>this.options.cacheEntryMaxBytes||bytes>this.options.cacheMaxBytes){if(this.cache.has(key))this.evictCache(key);return;}
     if (this.cache.has(key)) {
@@ -276,14 +295,10 @@ export default class Requests {
     }
     const mergedHeaders = Object.assign({}, this.defaultHeaders, headers);
     if(this.disposed||this.coolingDown(this.throttleKey(url,mergedHeaders),url))return undefined;
-    const generation=this.cacheGeneration;
-    return this.shared(`${generation}:${cacheKey}`,signal,transportSignal=>this.limited(deadline=>Requests.scheduler.run(this.throttleKey(url,mergedHeaders),()=>this.executeWithRetry("GET", url, {
+    return this.shared(cacheKey, true, signal, transportSignal=>this.limited(deadline=>Requests.scheduler.run(this.throttleKey(url,mergedHeaders),()=>this.executeWithRetry("GET", url, {
       responseType,
       headers: mergedHeaders
-    },2,deadline,transportSignal),deadline,transportSignal,this.options.maxConcurrent),transportSignal).then(result => {
-      if (result !== undefined && generation===this.cacheGeneration && !transportSignal.aborted) this.setCache(cacheKey, result);
-      return result;
-    }));
+    },2,deadline,transportSignal),deadline,transportSignal,this.options.maxConcurrent),transportSignal));
   }
 
   /**
@@ -294,7 +309,9 @@ export default class Requests {
     const mergedHeaders = Object.assign({
       "Content-Type": "application/json"
     }, this.defaultHeaders, headers);
-    const cacheKey = this.getCacheKey("POST", url, { body, responseType, headers: mergedHeaders });
+    // The caller may edit its filters before this request leaves the queue.
+    const payload = typeof body === "string" ? body : JSON.stringify(body);
+    const cacheKey = this.getCacheKey("POST", url, { body: payload, responseType, headers: mergedHeaders });
     const cacheable=policy.cache!==false;
     if (isFresh(signal)) this.evictCache(cacheKey);
     const cached = cacheable?this.getCache(cacheKey):undefined;
@@ -302,15 +319,11 @@ export default class Requests {
       return cached;
     }
     if(this.disposed||this.coolingDown(this.throttleKey(url,mergedHeaders),url))return undefined;
-    const generation=this.cacheGeneration;
-    return this.shared(`${generation}:${cacheable?"cache":"fresh"}:${cacheKey}`,signal,transportSignal=>this.limited(deadline=>Requests.scheduler.run(this.throttleKey(url,mergedHeaders),()=>this.executeWithRetry("POST", url, {
+    return this.shared(cacheKey, cacheable, signal, transportSignal=>this.limited(deadline=>Requests.scheduler.run(this.throttleKey(url,mergedHeaders),()=>this.executeWithRetry("POST", url, {
       responseType,
       headers: mergedHeaders,
-      body: typeof body === "string" ? body : JSON.stringify(body)
-    },0,deadline,transportSignal),deadline,transportSignal,this.options.maxConcurrent),transportSignal).then(result => {
-      if (cacheable && result !== undefined && generation===this.cacheGeneration && !transportSignal.aborted) this.setCache(cacheKey, result);
-      return result;
-    }));
+      body: payload
+    },0,deadline,transportSignal),deadline,transportSignal,this.options.maxConcurrent),transportSignal));
   }
 
   /**

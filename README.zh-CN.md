@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.5.7** · 导入前先检查目标分类。目标失效时逐条保留失败记录，不启动题名查询或 DOI 翻译器。 [v17.5.7](docs/releases/v17.5.7.md)
+> **Zotero RefFlow 17.5.8** · 并发检索只生成一份响应快照，各面板独立读取。排队期间调整筛选条件不会使已有请求的结果串位。 [v17.5.8](docs/releases/v17.5.8.md)
 
 [简体中文](README.md) · [English](README.en.md)
 
