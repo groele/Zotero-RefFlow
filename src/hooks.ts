@@ -8,6 +8,7 @@ import { registerMultiItemMenu } from "./modules/multiItemActions";
 import type Addon from "./addon";
 import { cleanupSync, cleanupAsync } from "./utils/lifecycle";
 import { migrateRefNexusPreferences } from "./utils/identityMigration";
+import { installFluent, uninstallFluent } from "./utils/fluentSource";
 const registry = Zotero as typeof Zotero & Record<string, Addon | undefined>;
 
 const loadingWindows = new Map<Window, Promise<void>>();
@@ -54,6 +55,8 @@ async function onStartup() {
 
 function initializeViews(): Promise<Views> {
   return initializingViews ??= (async () => {
+    await installFluent(() => !shuttingDown && addon.data.alive);
+    if (shuttingDown) throw new Error("RefFlow stopped during localization");
     await registerPrefs();
     if (shuttingDown) throw new Error("RefFlow stopped during startup");
     const views = new Views();
@@ -80,6 +83,7 @@ function initializeViews(): Promise<Views> {
       sessions?.dispose();
       sessions = undefined;
       await activeViews?.shutdown().catch(cleanupError => Zotero.logError(cleanupError));
+      await cleanupAsync(uninstallFluent);
       activeViews = undefined;
       initializingViews = undefined;
     }
@@ -140,6 +144,7 @@ async function onShutdown(): Promise<void> {
   await cleanupAsync(stopRefBackup);
   await cleanupAsync(unregisterPrefs);
   await cleanupAsync(() => activeViews?.shutdown());
+  await cleanupAsync(uninstallFluent);
   activeViews = undefined;
   initializingViews = undefined;
   cleanupSync(() => ztoolkit.unregisterAll());

@@ -296,6 +296,9 @@ async function main() {
 
   // Walk the builds/addon/locale folder's sub folders and rename *.ftl to addonRef-*.ftl
   renameLocaleFiles();
+  // Register these catalogues explicitly after the main window is ready.
+  // Zotero otherwise imports locale/ before calling our startup hook.
+  renameSync(path.join(buildDir, "addon/locale"), path.join(buildDir, "addon/fluent"));
 
   console.log("[Build] Addon prepare OK");
 

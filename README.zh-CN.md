@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.5.8** · 并发检索只生成一份响应快照，各面板独立读取。排队期间调整筛选条件不会使已有请求的结果串位。 [v17.5.8](docs/releases/v17.5.8.md)
+> **Zotero RefFlow 17.5.9** · 修复 Zotero 11 启动时载入语言资源引发的异常。文库数据和检索设置保持不变。 [v17.5.9](docs/releases/v17.5.9.md)
 
 [简体中文](README.md) · [English](README.en.md)
 
