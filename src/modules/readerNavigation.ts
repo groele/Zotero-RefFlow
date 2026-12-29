@@ -165,34 +165,20 @@ export function buildCitationHighlightQuery(ref: ItemBaseInfo, snippet?: string)
 }
 
 function highlightPdfCitation(reader: any, query?: string): void {
-  const text = String(query || "").trim();
-  if (!text || !reader) return;
+  const text = query?.trim();
+  if (!text || typeof reader?.find !== "function") return;
   try {
-    const pdfApp =
-      reader._internalReader?._primaryView?._iframeWindow?.PDFViewerApplication ||
-      reader._iframeWindow?.PDFViewerApplication;
-    if (pdfApp?.findBar) {
-      if (pdfApp.findBar.findField) pdfApp.findBar.findField.value = text;
-      if (typeof pdfApp.findBar.dispatchEvent === "function") {
-        pdfApp.findBar.dispatchEvent("");
-        return;
-      }
-    }
-    if (typeof pdfApp?.eventBus?.dispatch === "function") {
-      pdfApp.eventBus.dispatch("find", {
-        source: pdfApp.findBar || pdfApp,
-        type: "",
-        query: text,
-        caseSensitive: false,
-        entireWord: false,
-        highlightAll: true,
-        findPrevious: false,
-      });
-      return;
-    }
-    if (typeof reader.find === "function") reader.find(text);
-    else if (typeof reader._internalReader?.find === "function") reader._internalReader.find(text);
-  } catch { /* ignore reader find errors */ }
+    void Promise.resolve(reader.find(text)).catch(() => {});
+  } catch { /* Optional reader search must not invalidate a successful jump. */ }
+}
+
+function pdfLocation(pageIndex: number, coords?: { x?: number; y?: number }) {
+  const y = coords?.y;
+  if (typeof y !== "number" || !Number.isFinite(y)) return { pageIndex };
+  const x = typeof coords?.x === "number" && Number.isFinite(coords.x) ? coords.x : 0;
+  // Zotero draws a transient position highlight in PDF coordinates. The
+  // extracted coordinates identify a text line, not an exact glyph selection.
+  return { position: { pageIndex, rects: [[x, y - 2, x + 36, y + 10]] } };
 }
 
 /**
@@ -229,30 +215,17 @@ export async function navigateToPdfPage(
     if (reader.tabID && (win as any).Zotero_Tabs?.select) {
       (win as any).Zotero_Tabs.select(reader.tabID);
     }
-    const pageIndex = page - 1;
-    const pdfViewer =
-      reader._internalReader?._primaryView?._iframeWindow?.PDFViewerApplication?.pdfViewer ||
-      reader._iframeWindow?.PDFViewerApplication?.pdfViewer;
-
-    if (pdfViewer && typeof pdfViewer.scrollPageIntoView === "function") {
-      const destArray = Number.isFinite(Number(coords?.y))
-        ? [null, { name: "XYZ" }, Number.isFinite(Number(coords?.x)) ? Number(coords?.x) : null, Number(coords?.y) + 24, null]
-        : undefined;
-      pdfViewer.scrollPageIntoView({ pageNumber: page, ...(destArray ? { destArray } : {}) });
-      highlightPdfCitation(reader, coords?.highlightQuery);
-      return true;
+    if (typeof reader.navigate !== "function") return false;
+    const location = pdfLocation(page - 1, coords);
+    try {
+      if (await reader.navigate(location) === false) return false;
+    } catch (error) {
+      if (!location.position || win.closed || Number(reader.itemID) !== targetAttachmentID) throw error;
+      if (await reader.navigate({ pageIndex: page - 1 }) === false) return false;
     }
-
-    if (typeof reader.navigate === "function") {
-      await reader.navigate({ pageIndex });
-      highlightPdfCitation(reader, coords?.highlightQuery);
-      return true;
-    }
-    if (typeof reader._internalReader?.navigate === "function") {
-      await reader._internalReader.navigate({ pageIndex });
-      highlightPdfCitation(reader, coords?.highlightQuery);
-      return true;
-    }
+    if (win.closed || Number(reader.itemID) !== targetAttachmentID) return false;
+    highlightPdfCitation(reader, coords?.highlightQuery);
+    return true;
   } catch (error) {
     ztoolkit.log("PDF reference navigation failed", error);
   }

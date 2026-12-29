@@ -261,7 +261,7 @@ test("Task 4: collectInTextMentions & referenceData retain >5 contexts and navig
   });
   assert.equal(sanitized.mentionContexts?.length, 8);
 
-  // Same-page multiple mentions with distinct y-coordinates + findBar highlighting
+  // Same-page mentions use distinct positions through the reader API.
   const doc = createMockDoc();
   const metadata = doc.createElement("div");
   const row = doc.createElement("div");
@@ -270,16 +270,8 @@ test("Task 4: collectInTextMentions & referenceData retain >5 contexts and navig
   const findField = { value: "" };
   const mockReader = {
     itemID: 10,
-    _internalReader: {
-      _primaryView: {
-        _iframeWindow: {
-          PDFViewerApplication: {
-            pdfViewer: { scrollPageIntoView: (opts: any) => scrolled.push(opts) },
-            findBar: { findField, dispatchEvent: (t: string) => dispatched.push(`${t}:${findField.value}`) },
-          },
-        },
-      },
-    },
+    navigate: (location: any) => { scrolled.push(location); },
+    find: (text: string) => { findField.value = text; dispatched.push(":" + text); },
   };
   const mockViews: any = {
     utils: { getReader: () => mockReader },
@@ -294,7 +286,7 @@ test("Task 4: collectInTextMentions & referenceData retain >5 contexts and navig
     mentionCount: 2,
     mentionPages: [3],
     mentionContexts: [
-      { page: 3, y: 600, snippet: "First mention [12] on page 3." },
+      { page: 3, x: 54, y: 600, snippet: "First mention [12] on page 3." },
       { page: 3, y: 240, snippet: "Second mention [12] lower on page 3." },
     ],
   };
@@ -307,8 +299,8 @@ test("Task 4: collectInTextMentions & referenceData retain >5 contexts and navig
   await Promise.resolve();
 
   assert.equal(scrolled.length, 2);
-  assert.equal(scrolled[0].destArray[3], 624);
-  assert.equal(scrolled[1].destArray[3], 264);
+  assert.deepEqual(scrolled[0].position, { pageIndex: 2, rects: [[54, 598, 90, 610]] });
+  assert.deepEqual(scrolled[1].position, { pageIndex: 2, rects: [[0, 238, 36, 250]] });
   assert.deepEqual(dispatched, [":[12]", ":[12]"]);
 
   assert.equal(buildCitationHighlightQuery({ authors: ["Vaswani, A."], year: "2017", identifiers: {} }, "As shown by Vaswani et al., 2017 in experiments"), "Vaswani et al., 2017");

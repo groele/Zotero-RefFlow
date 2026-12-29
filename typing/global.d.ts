@@ -40,6 +40,7 @@ declare type Box = {
   
 declare type CitationMentionContext = {
   page: number;
+  x?: number;
   y?: number;
   snippet: string;
 };

@@ -38,6 +38,121 @@ function makeLibItem(opts: {
   } as unknown as Zotero.Item;
 }
 
+test("cleared warmups cannot revive old keys and failed reads remain retryable", async () => {
+  const z = Zotero as any, saved = { DB: z.DB, Items: z.Items };
+  const idx = new LibraryMatchIndex(), gate = Promise.withResolvers<any[]>();
+  const doi = "10.5555/pending", ref = { identifiers: { DOI: doi } } as any;
+  let calls = 0;
+  z.DB = { queryAsync: () => gate.promise };
+  z.Items = { get: () => undefined, getAsync: async () => {
+    if (!calls++) throw new Error("temporary read failure");
+    return [makeLibItem({ id: 31, doi, title: "Recovered record" })];
+  } };
+  try {
+    const pending = idx.warmLibrary(1);
+    idx.clear();
+    gate.resolve([{itemID:31, doi}]);
+    await pending;
+    assert.equal(idx.isWarmed(1), false);
+    await idx.warmLibrary(1);
+    assert.equal(await idx.resolveFastMatch(ref,1), undefined);
+    assert.equal((await idx.resolveFastMatch(ref,1))?.id, 31);
+  } finally { Object.assign(z, saved); }
+});
+
+test("index preserves sibling DOIs, moves changed keys and rejects cross-library hints", async () => {
+  const idx = new LibraryMatchIndex();
+  const doi = "10.5555/duplicate", ref = { identifiers: { DOI: doi } } as any;
+  const item = makeLibItem({id:1, doi, title:"Primary article"});
+  const twin = makeLibItem({id:2, doi, title:"Secondary article"});
+  idx.recordMatch(item,1);
+  idx.recordMatch(twin,1);
+  idx.removeItem(1,1);
+  assert.equal(idx.findFastMatch(ref,1),twin);
+  twin.setField("DOI", "10.5555/updated");
+  idx.recordMatch(twin,1);
+  assert.equal(idx.findFastMatch(ref,1),undefined);
+  const foreign = Object.assign(item, { libraryID:2 });
+  idx.recordMatch(foreign,1);
+  assert.equal(idx.findFastMatch(ref,1),undefined);
+  assert.equal((await idx.matchReferences([{...ref, _item:foreign}],1)).size,0);
+});
+
+test("exact DOI batches skip title collisions and late hydration cannot evict replacements", async () => {
+  const z = Zotero as any, saved = { DB:z.DB, Items:z.Items };
+  const title = "A recurring editorial title", idx = new LibraryMatchIndex();
+  const doi = (id: number) => "10.5555/record-" + id;
+  const items = Array.from({length:600},(_,i)=>({itemID:i+1,doi:doi(i+1),title}));
+  const refs = items.slice(0,25).map(p=>({title,identifiers:{DOI:p.doi}})) as ItemBaseInfo[];
+  const received: number[] = [];
+  z.DB={queryAsync:async()=>items};
+  z.Items={get:()=>undefined,getAsync:async(ids:number[])=>{
+    received.push(...ids);
+    return ids.map(id=>makeLibItem({id, title, doi:doi(id)}));
+  }};
+  try {
+    await idx.warmLibrary(1);
+    const found=await idx.matchReferences(refs,1);
+    assert.equal(found.size,25);
+    assert.equal(received.length,25);
+    for(const [i,ref] of refs.entries())assert.equal(found.get(ref)?.id,i+1);
+    const gate=Promise.withResolvers<Zotero.Item[]>();
+    z.Items.getAsync=()=>gate.promise;
+    const pending=idx.matchReferences([{identifiers:{DOI:doi(60)}} as ItemBaseInfo],1);
+    const replacement=makeLibItem({id:60,doi:doi(1000),title:"Different title for replacement"});
+    idx.recordMatch(replacement,1);
+    gate.resolve([]);
+    assert.equal((await pending).size,0);
+    assert.equal(idx.findFastMatch({identifiers:{DOI:doi(1000)}} as ItemBaseInfo,1),replacement);
+  } finally { Object.assign(z,saved); }
+});
+
+test("a delayed title read rechecks DOI matches and hints after concurrent edits", async () => {
+  const z = Zotero as any, saved = { DB:z.DB, Items:z.Items };
+  const doi = "10.5555/parallel", title = "Separate article for secondary hydration";
+  const primary = makeLibItem({id:1, doi, title:"Previously indexed article"});
+  const later = makeLibItem({id:2, title, date:"2019", creators:[{lastName:"Lin"}]});
+  const idx = new LibraryMatchIndex();
+  const exact = {identifiers:{DOI:doi}} as ItemBaseInfo;
+  const hinted = {...exact, _item:primary};
+  const fallback = {title, year:"2019", authors:["Lin"], identifiers:{}} as ItemBaseInfo;
+  z.DB = {queryAsync:async()=>[{itemID:2, title}]};
+  z.Items = {get:()=>undefined, getAsync:async(ids:number[])=>{
+    assert.deepEqual(ids,[2]);
+    primary.setField("DOI","10.5555/revised");
+    idx.recordMatch(primary,1);
+    return [later];
+  }};
+  try {
+    idx.recordMatch(primary,1);
+    await idx.warmLibrary(1);
+    const found = await idx.matchReferences([exact,hinted,fallback],1);
+    assert.equal(found.has(exact),false);
+    assert.equal(found.has(hinted),false);
+    assert.equal(found.get(fallback),later);
+  } finally { Object.assign(z,saved); }
+});
+
+test("legacy warm-up preserves newer edits and ignores items moved to trash", async () => {
+  const z = Zotero as any, saved = { DB:z.DB, Items:z.Items };
+  const idx = new LibraryMatchIndex();
+  const old = makeLibItem({id:8, title:"Original record", doi:"10.5555/earlier"});
+  const current = makeLibItem({id:8, title:"Edited record", doi:"10.5555/current"});
+  const ref = {identifiers:{DOI:"10.5555/current"}} as ItemBaseInfo;
+  z.DB = {queryAsync:async()=>[{itemID:8}]};
+  z.Items = {get:()=>undefined, getAsync:async()=>{
+    idx.recordMatch(current,1);
+    return [old];
+  }};
+  try {
+    await idx.warmLibrary(1);
+    assert.equal(idx.findFastMatch(ref,1),current);
+    assert.equal(idx.findFastMatch({identifiers:{DOI:"10.5555/earlier"}} as ItemBaseInfo,1),undefined);
+    Object.assign(current,{inTrash:true});
+    assert.equal(idx.findFastMatch(ref,1),undefined);
+  } finally { Object.assign(z,saved); }
+});
+
 test("LibraryMatchIndex rejects conflicting DOIs even when titles are identical", () => {
   const idx = new LibraryMatchIndex();
   const existing = makeLibItem({

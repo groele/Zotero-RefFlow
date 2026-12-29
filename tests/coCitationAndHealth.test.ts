@@ -21,13 +21,63 @@ test("serviceHealth builds authenticated Semantic Scholar and OpenAlex probe req
 
     const oa = buildProbeRequest("openalex");
     assert.equal(oa.authenticated, true);
-    assert.match(oa.url, /api_key=oa-secret/);
+    assert.doesNotMatch(oa.url, /oa-secret/);
+    assert.equal(oa.headers.Authorization, "Bearer oa-secret");
 
     const up = buildProbeRequest("unpaywall");
     assert.equal(up.authenticated, true);
     assert.match(up.url, /email=researcher%40example\.edu/);
   } finally {
     z.Prefs = saved;
+  }
+});
+
+test("pre-cancelled probes skip transport, active cancellation ignores late success", async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  const transport = { fetch: async () => { calls++; controller.abort(); return { status: 200 }; } };
+  const first = await probeServiceHealth("crossref", { signal: controller.signal, transport });
+  const second = await probeServiceHealth("crossref", { signal: controller.signal, transport });
+  assert.equal(calls, 1);
+  assert.equal(first.ok, false);
+  assert.equal(second.ok, false);
+});
+
+test("a stalled probe expires even when the transport ignores abort", async () => {
+  const result = await probeServiceHealth("crossref", {
+    timeoutMs: 1000, transport: { fetch: () => new Promise(() => {}) },
+  });
+  assert.equal(result.code, "timeout");
+});
+
+test("late host cancellation closes the channel and private probes never enter the host logger", async () => {
+  const z = Zotero as any;
+  const [oldFetch, oldRequest, oldPrefs] = [globalThis.fetch, z.HTTP.request, z.Prefs];
+  const controller = new AbortController();
+  let cancel!: (fn: () => void) => void, closed = 0, calls = 0;
+  try {
+    (globalThis as any).fetch = undefined;
+    z.Prefs = { get: () => "private-test" };
+    z.HTTP.request = async (_: string, _url: string, opts: any) => {
+      calls++;
+      cancel = opts.cancellerReceiver;
+      controller.abort();
+      return new Promise(() => {});
+    };
+    const result = await probeServiceHealth("crossref", { signal: controller.signal });
+    assert.equal(result.ok, false);
+    cancel(() => { closed++; throw new Error("closed"); });
+    assert.equal(closed, 1);
+    for (const source of ["openalex", "semanticscholar", "unpaywall"] as const) {
+      const blocked = await probeServiceHealth(source);
+      assert.equal(blocked.ok, false);
+      assert.doesNotMatch(JSON.stringify(blocked), /private-test/);
+    }
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = oldFetch;
+    z.HTTP.request = oldRequest;
+    z.Prefs = oldPrefs;
   }
 });
 

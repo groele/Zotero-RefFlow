@@ -2,6 +2,7 @@ import type { ReferenceTextLine } from "./referenceExtractor";
 
 export interface CitationContextSnippet {
   page: number;
+  x?: number;
   y?: number;
   snippet: string;
 }
@@ -59,6 +60,7 @@ export function buildMentionSnippet(
 
   return {
     page,
+    ...(typeof center.x === "number" && Number.isFinite(center.x) ? { x: center.x } : {}),
     ...(typeof center.y === "number" && Number.isFinite(center.y) ? { y: center.y } : {}),
     snippet,
   };

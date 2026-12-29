@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.5.8** · 并发检索只生成一份响应快照，各面板独立读取。排队期间调整筛选条件不会使已有请求的结果串位。 [v17.5.8](docs/releases/v17.5.8.md)
+> **Zotero RefFlow 17.6.1** · 减少大库索引占用，保护多人编辑后的条目与笔记。 [v17.6.1](docs/releases/v17.6.1.md)
 
 [简体中文](README.md) · [English](README.en.md)
 

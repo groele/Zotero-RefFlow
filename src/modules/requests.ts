@@ -7,9 +7,11 @@ import {isFresh} from "./cachePolicy";
 import { version, homepage } from "../../package.json";
 import {encodeData,utf8Bytes} from "./jsonData";
 import {SharedRequestScheduler} from './requestScheduler';
+import { requestAttempt, serverDelay, type TransportOptions } from "./requestAttempt";
+import { runFlowNetwork } from "./flowNetwork";
 
 export interface RequestOptions { timeoutMs?: number; budgetMs?: number; retryDelayMs?: number; cacheTTL?: number; maxConcurrent?: number; maxQueued?: number; cacheMaxBytes?:number; cacheEntryMaxBytes?:number; }
-interface Flight {promise:Promise<string | undefined>;controller:AbortController;consumers:number;settled:boolean;}
+interface Flight {promise:Promise<string | undefined>;controller:AbortController;consumers:number;settled:boolean;fresh:boolean;}
 
 export default class Requests {
   private static scheduler=new SharedRequestScheduler();
@@ -19,9 +21,11 @@ export default class Requests {
   private cacheSizes=new Map<string,number>();
   private cacheBytes=0;
   private inFlight = new Map<string, Flight>();
+  private controllers = new Set<AbortController>();
   private readonly MAX_CACHE_ENTRIES: number = 500;
   private options: Required<RequestOptions>;
   private active=0;
+  private readonly lane = { waiting: 0, limit: 64 };
   private queue: Array<() => void> = [];
   private cancellers = new Set<() => void>();
   private disposed=false;
@@ -31,6 +35,7 @@ export default class Requests {
   public readonly metrics={requests:0,cacheHits:0,deduplicated:0,retries:0,timeouts:0,cooldownHits:0,cancellations:0};
 
   constructor(options: RequestOptions={}) {
+    this.lane.limit = options.maxQueued ?? 64;
     this.options={timeoutMs:15000,budgetMs:25000,retryDelayMs:600,cacheTTL:10*60*1000,maxConcurrent:4,maxQueued:64,cacheMaxBytes:8*1024*1024,cacheEntryMaxBytes:2*1024*1024,...options};
   }
 
@@ -39,15 +44,14 @@ export default class Requests {
   public get cacheUsage(){return {entries:this.cache.size,bytes:this.cacheBytes,maxBytes:this.options.cacheMaxBytes};}
   dispose(): void {
     this.disposed=true;
-    for(const flight of this.inFlight.values())flight.controller.abort();
+    for(const controller of this.controllers)controller.abort();
     for(const cancel of this.cancellers) cancel();
     this.cancellers.clear();this.clearCache();
     for(const resume of this.queue.splice(0)) resume();
   }
 
-  private async limited<T>(run:(deadline:number)=>Promise<T>,signal?:AbortSignal):Promise<T|undefined> {
-    if(this.disposed||signal?.aborted) return undefined;
-    const deadline=Date.now()+this.options.budgetMs;
+  private async limited<T>(run:()=>Promise<T>,signal:AbortSignal,deadline:number):Promise<T|undefined> {
+    if(this.disposed||signal.aborted||Date.now()>=deadline) return undefined;
     if(this.active>=this.options.maxConcurrent) {
       if(this.queue.length>=this.options.maxQueued){this.lastFailure={status:0,endpoint:"scheduler",message:"Request queue capacity reached"};return undefined;}
       const admitted=await new Promise<boolean>(resolve=>{
@@ -56,13 +60,13 @@ export default class Requests {
         const cleanup=()=>{globalThis.clearTimeout(timer);signal?.removeEventListener('abort',abort);};
         const resume=()=>{cleanup();if(this.disposed||signal?.aborted){resolve(false);return;}this.active++;resolve(true);};
         const abort=()=>{const index=this.queue.indexOf(resume);if(index>=0)this.queue.splice(index,1);cleanup();resolve(false);};
-        const timer=globalThis.setTimeout(()=>{this.metrics.timeouts++;abort();},this.options.budgetMs);
+        const timer=globalThis.setTimeout(()=>{this.metrics.timeouts++;abort();},Math.max(1,deadline-Date.now()));
         this.queue.push(resume);
         signal?.addEventListener('abort',abort,{once:true});
       });
       if(!admitted)return undefined;
     } else this.active++;
-    try {return this.disposed||signal?.aborted||Date.now()>=deadline?undefined:await run(deadline);}
+    try {return this.disposed||signal.aborted||Date.now()>=deadline?undefined:await run();}
     finally {this.active--;this.queue.shift()?.();}
   }
 
@@ -74,12 +78,16 @@ export default class Requests {
     const generation = this.cacheGeneration;
     const key = `${generation}:${cacheable ? 'cache' : 'fresh'}:${cacheKey}`;
     let flight=this.inFlight.get(key);
-    if(flight?.controller.signal.aborted)flight=undefined;
+    const fresh = isFresh(signal);
+    // Older subscribers keep their original promise, but only the latest
+    // request can populate the cache. Concurrent refreshes still coalesce.
+    if(flight?.controller.signal.aborted || (fresh && !flight?.fresh))flight=undefined;
     if(flight)this.metrics.deduplicated++;
     else {
       const Controller=globalThis.AbortController;
       const controller:AbortController=new Controller();
-      flight={controller,consumers:0,settled:false,promise:Promise.resolve(undefined)};
+      flight={controller,consumers:0,settled:false,fresh,promise:Promise.resolve(undefined)};
+      this.controllers.add(controller);
       const entry=flight;
       this.inFlight.set(key,entry);
       // Snapshot the transport result once. The cache only stores immutable text,
@@ -87,18 +95,30 @@ export default class Requests {
       entry.promise = run(controller.signal).then(value => {
         if (value === undefined || controller.signal.aborted || this.disposed) return undefined;
         const encoded = encodeData(value);
-        if (encoded !== undefined && cacheable && generation === this.cacheGeneration) {
+        if (encoded !== undefined && cacheable && generation === this.cacheGeneration && this.inFlight.get(key) === entry) {
           this.storeEncoded(cacheKey, encoded);
         }
         return encoded;
-      }).finally(()=>{entry.settled=true;if(this.inFlight.get(key)===entry)this.inFlight.delete(key);});
+      }).finally(()=>{
+        entry.settled=true;
+        this.controllers.delete(controller);
+        if(this.inFlight.get(key)===entry)this.inFlight.delete(key);
+      });
     }
     const entry=flight;
     entry.consumers++;
     return new Promise((resolve,reject)=>{
       let finished=false;
       const cleanup=()=>{if(finished)return false;finished=true;signal?.removeEventListener('abort',abort);entry.consumers--;if(!entry.consumers&&!entry.settled)entry.controller.abort();return true;};
-      const abort=()=>{if(cleanup()){this.metrics.cancellations++;resolve(undefined);}};
+      const abort = () => {
+        if (!cleanup()) return;
+        this.metrics.cancellations++;
+        // The last subscriber owns teardown. Wait until the cancellable transport
+        // and both admission layers have released their permits before returning.
+        if (!entry.consumers && !entry.settled)
+          void entry.promise.then(() => resolve(undefined), () => resolve(undefined));
+        else resolve(undefined);
+      };
       signal?.addEventListener('abort',abort,{once:true});
       if(signal?.aborted)abort();
       entry.promise.then(encoded => {
@@ -120,7 +140,7 @@ export default class Requests {
     const remaining=entry.until-Date.now();
     if(remaining<=0){Requests.cooldowns.delete(key);return false;}
     this.metrics.cooldownHits++;
-    this.lastFailure={status:429,endpoint:url.split("?")[0],message:entry.message,retryAfterMs:remaining};
+    this.lastFailure={status:429,endpoint:new URL(url).origin,message:entry.message,retryAfterMs:remaining};
     return true;
   }
 
@@ -188,98 +208,73 @@ export default class Requests {
     this.cacheTimes.set(key,Date.now());
   }
 
-  /**
-   * 带超时和指数退避重试的执行器
-   */
   private async executeWithRetry(
-    method: "GET" | "POST",
-    url: string,
-    options: { responseType?: string; headers?: Record<string, string>; body?: string },
-    maxRetries: number = 2,
-    deadline: number = Date.now()+this.options.budgetMs,
-    signal?:AbortSignal
+    method: "GET" | "POST", url: string, options: TransportOptions,
+    signal: AbortSignal, maxRetries: number,
   ): Promise<any> {
-    let attempt = 0;
-    let delayMs = this.options.retryDelayMs;
-    const throttleKey=this.throttleKey(url,options.headers);
-
-    while (attempt <= maxRetries && !this.disposed && !signal?.aborted && Date.now()<deadline) {
-      if(this.coolingDown(throttleKey,url))return undefined;
-      let timerId: any;
-      let cancel: (()=>void)|undefined;
-      let stop: (()=>void)|undefined;
-      let stopped=false;
-      let retryAfter=0;
-      let retry=false;
-      try {
-        const cancelled = new Promise<never>((_,reject)=>{
-          stop=()=>{if(stopped)return;stopped=true;cancel?.();const error=new Error("Request cancelled");error.name="AbortError";reject(error);};
-          this.cancellers.add(stop);
-          signal?.addEventListener('abort',stop,{once:true});
-        });
-        const timeout=Math.max(1,Math.min(this.options.timeoutMs,deadline-Date.now()));
-        const timeoutPromise = new Promise<never>((_, reject) => {
-          timerId = globalThis.setTimeout(() => {stopped=true;this.metrics.timeouts++;cancel?.();reject(new Error(`Request timeout after ${timeout}ms`));}, timeout);
-        });
-
-        const reqPromise = Zotero.HTTP.request(method, url, {
-          responseType: (options.responseType || "json") as any,
-          headers: options.headers,
-          body: options.body,
-          timeout,
-          noCache: false,
-          successCodes: false,
-          // Zotero defaults to retrying 429/5xx for up to an hour. This client
-          // owns the bounded retry policy, so disable nested native retries.
-          errorDelayMax: 0,
-          cancellerReceiver: (fn:()=>void)=>{cancel=fn;if(stopped||this.disposed||signal?.aborted) fn();}
-        } as any);
-        this.metrics.requests++;
-
-        const res = await Promise.race([reqPromise, timeoutPromise,cancelled]);
-        globalThis.clearTimeout(timerId);
-
-        if (res.status >= 200 && res.status < 300) {
-          this.lastFailure=undefined;
-          return res.response !== undefined ? res.response : res.responseText;
+    const key = this.throttleKey(url, options.headers);
+    const endpoint = new URL(url).origin;
+    const privateRequest = Object.keys(options.headers ?? {}).some(k => /^(authorization|x-api-key|token|cookie)$/i.test(k))
+      || /[?&](api_?key|token|secretkey|access_token)=/i.test(url);
+    const deadline = Date.now() + this.options.budgetMs;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const backoff = this.options.retryDelayMs * 2 ** attempt;
+      // Admit only when the shared origin, credential and local client all have
+      // capacity. Never hold a local permit while another plugin owns the origin.
+      const result = await runFlowNetwork(endpoint, signal, deadline, defer =>
+        this.limited(() => Requests.scheduler.run(key, async () => {
+        if (this.coolingDown(key, url)) return;
+        const timeout = Math.max(1, Math.min(this.options.timeoutMs, deadline - Date.now()));
+        let status = 0;
+        let retryAfter = 0;
+        let timedOut = false;
+        try {
+          this.metrics.requests++;
+          const res = await requestAttempt(method, url, options, timeout, signal, () => this.metrics.timeouts++);
+          if (this.disposed || signal.aborted) return;
+          status = res.status;
+          if (status >= 200 && status < 300) {
+            this.lastFailure = undefined;
+            return { value: res.response !== undefined ? res.response : res.responseText };
+          }
+          retryAfter = serverDelay(res, Date.now());
+        } catch (error: any) {
+          if (this.disposed || signal.aborted || error?.name === "AbortError") return;
+          status = Number(error?.status || error?.xmlhttp?.status || 0);
+          timedOut = /timeout|timed out/i.test(String(error?.name) + " " + String(error?.message));
+          if (error?.xmlhttp) retryAfter = serverDelay(error.xmlhttp, Date.now());
         }
 
-        // 遇到 429 (Too Many Requests) 或 503 (Service Unavailable) 进行指数退避
-        this.lastFailure={status:res.status,endpoint:url.split("?")[0],message:String(res.response?.message||res.response?.error||`HTTP ${res.status}`).slice(0,180)};
-        retry=[429,500,502,503,504].includes(res.status);
-        const header=res.getResponseHeader?.("Retry-After");
-        if(header) retryAfter=/^\d+(?:\.\d+)?$/.test(header)?Number(header)*1000:Math.max(0,Date.parse(header)-Date.now());
-        if(!Number.isFinite(retryAfter))retryAfter=0;
-        if(res.status===429){
-          const remaining=res.getResponseHeader?.("X-RateLimit-Remaining");
-          const reset=Number(res.getResponseHeader?.("X-RateLimit-Reset"));
-          if(remaining!==null&&remaining!==undefined&&remaining!==""&&Number(remaining)===0&&Number.isFinite(reset)&&reset>0)retryAfter=Math.max(retryAfter,reset*1000);
-          const wait=Math.max(delayMs,retryAfter);
-          if(!Requests.cooldowns.has(throttleKey)&&Requests.cooldowns.size>=128)Requests.cooldowns.delete(Requests.cooldowns.keys().next().value!);
-          Requests.cooldowns.set(throttleKey,{until:Date.now()+wait,message:this.lastFailure.message});
-          this.lastFailure.retryAfterMs=wait;
-          retryAfter=wait;
+        // Response bodies, raw exceptions and URL paths can contain credentials.
+        const message = timedOut ? "Request timeout" : status ? "HTTP " + status : "Network error";
+        this.lastFailure = { status, endpoint, message };
+        let wait = Math.max(backoff, retryAfter);
+        if (status === 429) {
+          const now = Date.now();
+          const until = Math.max(now + wait, Requests.cooldowns.get(key)?.until ?? 0);
+          Requests.cooldowns.delete(key);
+          if (Requests.cooldowns.size >= 128)
+            Requests.cooldowns.delete(Requests.cooldowns.keys().next().value!);
+          Requests.cooldowns.set(key, { until, message });
+          wait = until - now;
+          this.lastFailure.retryAfterMs = wait;
         }
-        if(!retry) return undefined;
-      } catch (err: any) {
-        if(this.disposed||err?.name==="AbortError")return undefined;
-        const status=Number(err?.status || err?.xmlhttp?.status || 0);
-        this.lastFailure={status,endpoint:url.split("?")[0],message:String(err?.message||err?.name||"Network error").slice(0,180)};
-        const timedOut=/timeout|timed out/i.test(`${err?.name} ${err?.message}`);
-        retry=!timedOut && !this.disposed && (status===0 || [429,500,502,503,504].includes(status));
-        ztoolkit.log(`[HTTP Error] ${method} ${url.split("?")[0]}: ${status}`);
-      } finally {
-        globalThis.clearTimeout(timerId);
-        if(stop){this.cancellers.delete(stop);signal?.removeEventListener('abort',stop);}
-      }
-      if(!retry || attempt>=maxRetries || this.disposed) return undefined;
-      const wait=Math.max(delayMs,retryAfter);
-      if(Date.now()+wait>=deadline) return undefined;
-      this.metrics.retries++;attempt++;
-      if(!await this.pause(wait,signal))return undefined;
-      delayMs*=2;
+        defer(status, wait);
+        if (!timedOut && [0, 429, 500, 502, 503, 504].includes(status)) return { wait };
+      }, deadline, signal, this.options.maxConcurrent), signal, deadline), privateRequest, {
+        lane: this.lane,
+        ready: () => this.active < this.options.maxConcurrent && Requests.scheduler.available(key, this.options.maxConcurrent),
+      }).catch(error => {
+        if (!signal.aborted) this.lastFailure = { endpoint, status: Number(error?.status || 0),
+          retryAfterMs: error?.retryAfterMs, message: "Network admission unavailable" };
+        return undefined;
+      });
+      if (!result || signal.aborted || this.disposed) return;
+      if ("value" in result) return result.value;
+      if (attempt >= maxRetries || Date.now() + result.wait >= deadline) return;
+      this.metrics.retries++;
+      if (!await this.pause(result.wait, signal)) return;
     }
-    return undefined;
   }
 
   /**
@@ -295,10 +290,8 @@ export default class Requests {
     }
     const mergedHeaders = Object.assign({}, this.defaultHeaders, headers);
     if(this.disposed||this.coolingDown(this.throttleKey(url,mergedHeaders),url))return undefined;
-    return this.shared(cacheKey, true, signal, transportSignal=>this.limited(deadline=>Requests.scheduler.run(this.throttleKey(url,mergedHeaders),()=>this.executeWithRetry("GET", url, {
-      responseType,
-      headers: mergedHeaders
-    },2,deadline,transportSignal),deadline,transportSignal,this.options.maxConcurrent),transportSignal));
+    return this.shared(cacheKey, true, signal, transportSignal =>
+      this.executeWithRetry("GET", url, { responseType, headers: mergedHeaders }, transportSignal, 2));
   }
 
   /**
@@ -319,11 +312,8 @@ export default class Requests {
       return cached;
     }
     if(this.disposed||this.coolingDown(this.throttleKey(url,mergedHeaders),url))return undefined;
-    return this.shared(cacheKey, cacheable, signal, transportSignal=>this.limited(deadline=>Requests.scheduler.run(this.throttleKey(url,mergedHeaders),()=>this.executeWithRetry("POST", url, {
-      responseType,
-      headers: mergedHeaders,
-      body: payload
-    },0,deadline,transportSignal),deadline,transportSignal,this.options.maxConcurrent),transportSignal));
+    return this.shared(cacheKey, cacheable, signal, transportSignal =>
+      this.executeWithRetry("POST", url, { responseType, headers: mergedHeaders, body: payload }, transportSignal, 0));
   }
 
   /**

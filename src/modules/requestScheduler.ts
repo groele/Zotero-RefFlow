@@ -1,5 +1,9 @@
 /** Provider/credential-scoped admission across every HTTP client in this plugin instance. */
 export class SharedRequestScheduler {
+  available(key: string, limit: number) {
+    const scope = this.scopes.get(key);
+    return !scope || scope.active < Math.min(scope.limit, limit);
+  }
   private scopes=new Map<string,{active:number;limit:number;queue:Array<()=>void>}>();
   get usage(){let active=0,queued=0;for(const scope of this.scopes.values()){active+=scope.active;queued+=scope.queue.length;}return {scopes:this.scopes.size,active,queued};}
   async run<T>(key:string,job:()=>Promise<T>,deadline:number,signal?:AbortSignal,limit=4):Promise<T|undefined>{

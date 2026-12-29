@@ -1,4 +1,5 @@
 import { config } from "../package.json";
+import { connectFlowNetwork, disconnectFlowNetwork } from "./modules/flowNetwork";
 import { registerPrefsScripts, registerPrefs, unregisterPrefs } from "./modules/prefs";
 import {startRefBackup, stopRefBackup} from "./modules/refBackup";
 import Views from "./modules/views";
@@ -49,7 +50,9 @@ async function onStartup() {
   ]);
   if (shuttingDown || !addon.data.alive) return;
   migrateRefNexusPreferences((_globalThis as any).prefService);
-  await Promise.all(Zotero.getMainWindows().map(win => onMainWindowLoad(win)));
+  connectFlowNetwork(Zotero, "RefFlow");
+  try { await Promise.all(Zotero.getMainWindows().map(win => onMainWindowLoad(win))); }
+  catch (error) { disconnectFlowNetwork(); throw error; }
 }
 
 function initializeViews(): Promise<Views> {
@@ -123,6 +126,7 @@ function onMainWindowUnload(win: Window) {
 
 async function onShutdown(): Promise<void> {
   shuttingDown = true;
+  disconnectFlowNetwork();
   addon.data.alive = false;
   for (const controller of windowControllers.values()) cleanupSync(() => controller.abort());
   cleanupSync(() => unregisterMultiMenu?.());

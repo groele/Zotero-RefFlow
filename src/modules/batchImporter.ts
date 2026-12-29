@@ -1,4 +1,6 @@
 import { prepareBatchReferences } from './batchResolution';
+import { runFlowNetwork } from './flowNetwork';
+import { canImportAttachment, writableItem, writableLibrary } from "./importDestination";
 import batchJournal,{JournalCommitPendingError} from "./batchJournal";
 import BatchRollback from "./batchRollback";
 import CitationVerifier from "./verifier";
@@ -36,7 +38,6 @@ export class BatchImporter {
   private static _utils?:Utils;
   private static get utils(){return this._utils ??= new Utils();}
   public static setUtils(utils:Utils){this._utils=utils;BatchRollback.setUtils(utils);}
-  private static queues=new Map<number,Promise<any>>();
   private static sequence=0;
   public static get lastRollback(){return BatchRollback.lastRollback;}
   public static set lastRollback(val:{retainedIDs:number[]}){BatchRollback.lastRollback=val;}
@@ -53,10 +54,7 @@ export class BatchImporter {
   }
 
   private static serial<T>(libraryID:number,job:()=>Promise<T>):Promise<T> {
-    const task=(this.queues.get(libraryID)||Promise.resolve()).catch(()=>{}).then(job);
-    this.queues.set(libraryID,task);
-    task.then(()=>{if(this.queues.get(libraryID)===task)this.queues.delete(libraryID);},()=>{if(this.queues.get(libraryID)===task)this.queues.delete(libraryID);});
-    return task;
+    return BatchRollback.serial(libraryID,job);
   }
 
   private static transaction<T>(libraryID:number,job:()=>Promise<T>):Promise<T> {return batchJournal.transaction(job,libraryID);}
@@ -151,11 +149,10 @@ export class BatchImporter {
   }
 
   private static async importBatch(parent:Zotero.Item,refs:ItemBaseInfo[],options:BatchImportOptions):Promise<BatchImportResult> {
-    if(!parent?.id || !parent.isRegularItem() || parent.deleted)throw new ImportError('destination',"Select a saved, editable parent item");
-    const library=(Zotero as any).Libraries.get(parent.libraryID);
-    if(!library?.editable)throw new ImportError('destination',"This library is read-only");
+    if(!parent?.id || !parent.isRegularItem() || !writableItem(parent,parent.libraryID))throw new ImportError('destination',"Select a saved, editable parent item");
+    if(!writableLibrary(parent.libraryID))throw new ImportError('destination',"This library is read-only");
     const relatedParents = [...new Map([parent,...(options.relatedParents || [])].map(item => [item.id,item])).values()];
-    if (relatedParents.some(item => !item.id || item.deleted || !item.isRegularItem() || item.libraryID !== parent.libraryID)) {
+    if (relatedParents.some(item => !item.id || !item.isRegularItem() || !writableItem(item,parent.libraryID))) {
       throw new ImportError('destination',"Graph origins must be saved regular items in one editable library");
     }
     if(!refs.length)throw new Error("No references to import");
@@ -166,13 +163,16 @@ export class BatchImporter {
     const collections:number[]=[];
     this.utils.clearLibraryItemCache(new Set([parent.libraryID]));
     let initialized=false;
-    const validateDestination=async()=>{
+    const checkAccess=(target?:Zotero.Item)=>{
       this.checkStopped(options.signal);
-      if(relatedParents.some(origin=>origin.deleted||!origin.isRegularItem()||origin.libraryID!==record.libraryID)||!(Zotero as any).Libraries.get(record.libraryID)?.editable)
+      if(!writableLibrary(record.libraryID)||(target&&!writableItem(target,record.libraryID))||relatedParents.some(origin=>!origin.isRegularItem()||!writableItem(origin,record.libraryID)))
         throw new ImportError('destination','Import destination is no longer editable; retry after selecting an available item');
+    };
+    const validateDestination=async()=>{
+      checkAccess();
       for(const id of options.collections||[]){
         const col=Number.isSafeInteger(id)&&id>0?await Zotero.Collections.getAsync(id):undefined;
-        this.checkStopped(options.signal);
+        checkAccess();
         if(!col||col.id!==id||col.deleted||col.libraryID!==record.libraryID)throw new ImportError('destination','Import collection is unavailable or belongs to another library; select a valid collection and retry');
       }
     };
@@ -240,8 +240,7 @@ export class BatchImporter {
             this.checkStopped(options.signal);
             item=this.makeItem(ref,metadata,parent.libraryID);
           }
-          this.checkStopped(options.signal);
-          if(parent.deleted||item.deleted||!(Zotero as any).Libraries.get(parent.libraryID)?.editable)throw new ImportError('destination','Import destination is no longer editable; retry after selecting an available item');
+          checkAccess();
           let target=item;
           const before=JSON.parse(JSON.stringify(record)) as BatchRecord,wasInitialized=initialized;
           try {
@@ -252,14 +251,15 @@ export class BatchImporter {
               if(isNew){
                 const existing=await this.utils.searchLibraryItem({...ref,_item:undefined},parent.libraryID,true);
                 if(existing){target=existing;isNew=false;}}
-              this.checkStopped(options.signal);
-              if(target.deleted||target.libraryID!==record.libraryID)throw new ImportError('destination','Matched item is no longer available in the target library');
+              checkAccess(target);
               if(!isNew&&doi){const existingDOI=getItemDOI(target);if(existingDOI&&existingDOI!==doi)throw new ImportError('identity','Matched local item has a conflicting DOI');if(!existingDOI)applyItemDOI(target,doi);}
               await initialize();
+              checkAccess(target);
               if(isNew){
                 const tag = String(options.autoTag || "").trim();
                 if (tag && typeof target.addTag === "function") target.addTag(tag);
                 await target.save({skipSelect:true});record.createdIDs.push(target.id);
+                checkAccess(target);
               }
               for(const colID of collections) {
                 if(!target.getCollections().includes(colID)) {
@@ -268,16 +268,18 @@ export class BatchImporter {
                 }
               }
               for (const origin of relatedParents) {
+                checkAccess(target);
                 if(target.id===origin.id)continue;
                 const parentAdded=!origin.relatedItems.includes(target.key),itemAdded=!target.relatedItems.includes(origin.key);
                 if(parentAdded)origin.addRelatedItem(target);if(itemAdded)target.addRelatedItem(origin);
                 if(parentAdded||itemAdded)record.relations.push({id:target.id,parentID:origin.id,parentAdded,itemAdded});
                 if(origin.id!==parent.id)await origin.save({skipSelect:true});
               }
+              checkAccess(target);
               await target.save({skipSelect:true});
               record.uses!.push({id:target.id,parents:relatedParents.map(origin=>origin.id),collections:[...collections]});
               if(isNew)record.states![target.id]={metadata:metadataFingerprint(target),collections:target.getCollections(),related:[...target.relatedItems]};
-              await this.storeRecord(parent,batchID,record);await parent.save({skipSelect:true});
+              await this.storeRecord(parent,batchID,record);checkAccess(target);await parent.save({skipSelect:true});
             });
           } catch(error) {
             if(error instanceof JournalCommitPendingError)throw error;
@@ -287,32 +289,37 @@ export class BatchImporter {
           }
           if(isNew)result.importedCount++;else result.existingCount++;
           seen.set(identity,target);ref._item=target;
-          if(options.downloadOA && ref.oaUrl && library.filesEditable && /^https?:\/\//i.test(ref.oaUrl) && !target.getAttachments().length)downloads.set(target.id,{url:ref.oaUrl,item:target});
+          if(options.downloadOA && ref.oaUrl && /^https?:\/\//i.test(ref.oaUrl) && !target.getAttachments().length)downloads.set(target.id,{url:ref.oaUrl,item:target});
         } catch(error:any) {if(error?.name==='AbortError'||error instanceof JournalCommitPendingError)throw error;result.failedCount++;const failure={reason:String(error?.message||error),code:error instanceof ImportError?error.code:undefined};failed.set(identity,failure);result.failures.push({index,doi:doi||"",title:ref.title||ref.text||"",...failure});ztoolkit.log("Reference import failed",safeProviderAttempt(String(error?.message||error)));}
       }
       if(options.createManifestNote && result.importedCount+result.existingCount>0) {
         this.checkStopped(options.signal);
         await this.transaction(parent.libraryID,async()=>{
+          checkAccess();
           const note=new Zotero.Item("note");note.libraryID=parent.libraryID;note.parentID=parent.id;
           note.setNote(this.manifestHTML(parent,refs,batchID));note.addTag(`refnexus:batch:${batchID}`);await note.save({skipSelect:true});
-          record.noteID=note.id;record.noteState=metadataFingerprint(note);await this.storeRecord(parent,batchID,record);await parent.save();
+          record.noteID=note.id;record.noteState=metadataFingerprint(note);await this.storeRecord(parent,batchID,record);checkAccess();await parent.save();
         });
       }
       // Await downloads under the same library queue. Rollback cannot race a
       // background download that creates a new attachment after the batch ends.
-      const queue=[...downloads.values()];let downloadStopped=false;
+      const queue=[...downloads.values()];let downloadStopped=false,cursor=0;
       const worker=async()=>{
-        while(queue.length) {
+        while(cursor<queue.length) {
           if(options.signal?.aborted||downloadStopped)return;
-          const task=queue.shift()!;
+          const task=queue[cursor++];
           try {
-            const attachment=await Zotero.Attachments.importFromURL({url:task.url,parentItemID:task.item.id,libraryID:parent.libraryID,title:"Full Text PDF (Open Access)"});
+            if(!writableItem(parent,record.libraryID)||!canImportAttachment(task.url,task.item,record.libraryID)){result.downloadFailedCount++;continue;}
+            const attachment=await runFlowNetwork(new URL(task.url).origin,options.signal,Date.now()+15000,async()=>{
+              if(!writableItem(parent,record.libraryID)||!canImportAttachment(task.url,task.item,record.libraryID))throw new Error('Destination unavailable');
+              return Zotero.Attachments.importFromURL({url:task.url,parentItemID:task.item.id,libraryID:parent.libraryID,title:"Full Text PDF (Open Access)"});
+            });
             if(!attachment)throw new Error('The OA download returned no attachment');
             record.attachments.push({id:attachment.id,parentID:task.item.id,metadata:metadataFingerprint(attachment)});await this.transaction(parent.libraryID,async()=>{await this.storeRecord(parent,batchID,record);await parent.save();});result.downloadCount++;
-          } catch(error) {if(error instanceof JournalCommitPendingError){downloadStopped=true;throw error;}result.downloadFailedCount++;ztoolkit.log("OA download failed",error);}
+          } catch(error) {if(error instanceof JournalCommitPendingError){downloadStopped=true;throw error;}result.downloadFailedCount++;ztoolkit.log("OA download failed");}
         }
       };
-      if(queue.length){progress.changeLine({text:importText('cards-import-downloading','Downloading open-access PDFs…')});const completed=await Promise.allSettled([worker(),worker()]);const failure=completed.find(result=>result.status==='rejected');if(failure?.status==='rejected')throw failure.reason;await this.transaction(parent.libraryID,async()=>{await this.storeRecord(parent,batchID,record);await parent.save();});}
+      if(queue.length){progress.changeLine({text:importText('cards-import-downloading','Downloading open-access PDFs…')});const completed=await Promise.allSettled([worker(),worker()]);const failure=completed.find(result=>result.status==='rejected');if(failure?.status==='rejected')throw failure.reason;if(record.attachments.length)await this.transaction(parent.libraryID,async()=>{await this.storeRecord(parent,batchID,record);await parent.save();});}
       this.checkStopped(options.signal);
       progress.changeHeadline(importText('cards-import-complete','Import complete'));progress.changeLine({text:importSummaryText(result),type:result.failedCount||result.downloadFailedCount?"fail":"success"});
       return result;
