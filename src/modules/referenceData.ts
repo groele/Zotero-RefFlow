@@ -26,6 +26,7 @@ export function referenceData(value: ItemBaseInfo): ItemBaseInfo {
       .slice(0, 30)
       .map((c) => ({
         page: c.page,
+        ...(typeof c.x === "number" && Number.isFinite(c.x) ? { x: c.x } : {}),
         ...(typeof c.y === "number" && Number.isFinite(c.y) ? { y: c.y } : {}),
         snippet: c.snippet.trim().slice(0, 220),
       }));

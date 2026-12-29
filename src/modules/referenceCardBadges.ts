@@ -131,8 +131,8 @@ export function appendCardMetadataBadges(
     const pages = Array.isArray(ref.mentionPages) ? ref.mentionPages : [];
     const contexts = Array.isArray(ref.mentionContexts) ? ref.mentionContexts : [];
     const ctxPages = new Set(contexts.map((c) => c.page));
-    const targets: Array<{ page: number; y?: number; snippet?: string }> = contexts.length
-      ? [...contexts.map((c) => ({ page: c.page, y: c.y, snippet: c.snippet })), ...pages.filter((p) => !ctxPages.has(p)).map((page) => ({ page }))]
+    const targets: Array<{ page: number; x?: number; y?: number; snippet?: string }> = contexts.length
+      ? [...contexts, ...pages.filter((p) => !ctxPages.has(p)).map((page) => ({ page }))]
       : pages.map((page) => ({ page }));
     const badge = doc.createElement(targets.length ? "button" : "span");
     if (badge.tagName === "BUTTON") (badge as HTMLButtonElement).type = "button";
@@ -152,6 +152,7 @@ export function appendCardMetadataBadges(
           badge.textContent = targets.length > 1 ? `${baseText} (${cursor === 0 ? targets.length : cursor}/${targets.length})` : baseText;
           const highlightQuery = buildCitationHighlightQuery(ref, target.snippet);
           void navigateToPdfPage(views, getParent(), target.page, doc.defaultView!, {
+            ...(target.x !== undefined ? { x: target.x } : {}),
             ...(target.y !== undefined ? { y: target.y } : {}),
             ...(highlightQuery ? { highlightQuery } : {}),
           });
@@ -241,6 +242,7 @@ export function syncDetailedContextPreview(
         if (c) {
           const highlightQuery = buildCitationHighlightQuery(live, c.snippet);
           void navigateToPdfPage(views, getParent(), c.page, doc.defaultView!, {
+            ...(c.x !== undefined ? { x: c.x } : {}),
             ...(c.y !== undefined ? { y: c.y } : {}),
             ...(highlightQuery ? { highlightQuery } : {}),
           });

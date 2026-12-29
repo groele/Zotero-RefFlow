@@ -38,22 +38,10 @@ describe("Reader Navigation & Mention Counter", () => {
 
   test("navigateToPdfReference navigates to reader page when viewer is available", async () => {
     let scrolledPage: any = null;
-    const mockPdfViewer = {
-      scrollPageIntoView: (opts: any) => {
-        scrolledPage = opts;
-      }
-    };
     const mockReader = {
       itemID: 10,
-      _internalReader: {
-        _primaryView: {
-          _iframeWindow: {
-            PDFViewerApplication: {
-              pdfViewer: mockPdfViewer
-            }
-          }
-        }
-      }
+      navigate: (location: any) => { scrolledPage = location; },
+      get _internalReader(): never { throw new Error("Private reader access"); },
     };
 
     const mockViews: any = {
@@ -75,6 +63,21 @@ describe("Reader Navigation & Mention Counter", () => {
     const parent: any = { id: 1 };
     const success = await navigateToPdfReference(mockViews, parent, ref);
     assert.equal(success, true);
-    assert.equal(scrolledPage.pageNumber, 15);
+    assert.deepEqual(scrolledPage, { position: { pageIndex: 14, rects: [[45, 648, 81, 660]] } });
+  });
+
+  test("a reader without position support falls back to page-only navigation", async () => {
+    const calls: any[] = [];
+    const reader = { itemID: 10, navigate: async (loc: any) => {
+      calls.push(loc);
+      if (loc.position) throw Error("Page only");
+    } };
+    const views: any = { utils: { getReader: () => reader }, pdfAttachment: async () => ({ id: 10 }) };
+    assert.equal(await navigateToPdfReference(views, { id: 1 } as any, { page: 1, y: 0 } as any), true);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[1], { pageIndex: 0 });
+    reader.itemID = 10;
+    reader.navigate = async () => { reader.itemID = 11; };
+    assert.equal(await navigateToPdfReference(views, { id: 1 } as any, { page: 1 } as any), false);
   });
 });

@@ -35,6 +35,79 @@ async function fixture(run:(ctx:any)=>Promise<void>){
  finally{Object.assign(z,saved);tool.ProgressWindow=oldProgress;(BatchImporter as any)._utils=oldUtils;}
 }
 const opts={downloadOA:false,createSubCollection:false,createManifestNote:false};
+for (const intervention of ["none", "new title", "new note", "permission revoked"] as const) {
+  test("rollback rechecks live state after relation saves: " + intervention, async () => fixture(async c => {
+    const result = await BatchImporter.importAll(c.parent, [row("10.1234/one")], opts);
+    assert.equal(result.importedCount, 1);
+    const child = c.items[0];
+    const trash: number[] = [], notes: number[] = [];
+    c.z.Items.trash = async (ids: number[]) => trash.push(...ids);
+    c.z.Items.get = (id: number) => id === 1 ? c.parent : c.items.find((i: any) => i.id === id);
+    for (const item of [c.parent, child]) {
+      item.isNote = () => false;
+      item.getNotes = () => notes;
+      item.removeRelatedItem = (other: any) => { item.relatedItems = item.relatedItems.filter((key: string) => key !== other.key); };
+    }
+    child.save = async () => {
+      if (intervention === "new title") child.setField("title", "Revised by collaborator");
+      if (intervention === "new note") notes.push(802);
+      if (intervention === "permission revoked") c.z.Libraries.get = () => ({ editable: false });
+    };
+    const rollback = BatchImporter.rollbackBatchDetailed(c.parent, result.batchId);
+    if (intervention === "permission revoked") {
+      await assert.rejects(rollback, /editable|read-only/);
+    } else {
+      const changes = await rollback;
+      assert.deepEqual(changes, intervention === "none" ? { removed: 1, retainedIDs: [] } : { removed: 0, retainedIDs: [child.id] });
+    }
+    assert.deepEqual(trash, intervention === "none" ? [child.id] : []);
+  }));
+}
+
+test("a second editor revoking write access after a child save prevents all subsequent saves", async () => fixture(async c => {
+  let attempts = 0, allowed = true;
+  const save = c.z.Item.prototype.save;
+  c.z.Libraries.get = () => ({ editable: allowed });
+  c.z.Item.prototype.save = async function () {
+    attempts++;
+    const id = await save.call(this);
+    allowed = false;
+    return id;
+  };
+  const result = await BatchImporter.importAll(c.parent, [row("10.1234/one")], opts);
+  assert.equal(result.failedCount, 1);
+  assert.equal(attempts, 1);
+}));
+test('a trashed origin cannot start an online import',async()=>fixture(async c=>{
+ c.parent.inTrash=true;
+ await assert.rejects(BatchImporter.importAll(c.parent,[row('10.1234/one')],opts),/editable/);
+ assert.equal(c.counts().lookups,0);
+ assert.equal(c.counts().writes,0);
+}));
+test('revoking item access during translation prevents collection and item writes',async()=>fixture(async c=>{
+ c.setTranslate(async()=>{c.parent.isEditable=()=>false;return [{DOI:'10.1234/one',title:'Not saved'}];});
+ const result=await BatchImporter.importAll(c.parent,[row('10.1234/one')],{...opts,createSubCollection:true});
+ assert.equal(result.failedCount,1);
+ assert.equal(c.counts().writes,0);
+ assert.equal(c.counts().collectionCreates,0);
+}));
+test('a file permission change before the OA phase stops downloads without losing the import',async()=>fixture(async c=>{
+ let calls=0;
+ c.z.Libraries.get=()=>({editable:true,filesEditable:c.items.length===0});
+ c.z.Attachments={importFromURL:async()=>{calls++;return undefined;}};
+ const result=await BatchImporter.importAll(c.parent,[{...row('10.1234/one'),oaUrl:'https://oa.test/paper.pdf'}],{...opts,downloadOA:true});
+ assert.equal(result.importedCount,1);
+ assert.equal(result.downloadFailedCount,1);
+ assert.equal(calls,0);
+}));
+test('OA URLs with embedded login details are never passed to the attachment service',async()=>fixture(async c=>{
+ let calls=0;
+ c.z.Attachments={importFromURL:async()=>{calls++;return undefined;}};
+ const result=await BatchImporter.importAll(c.parent,[{...row('10.1234/one'),oaUrl:'https://user:pass@oa.test/paper.pdf'}],{...opts,downloadOA:true});
+ assert.equal(result.importedCount,1);
+ assert.equal(result.downloadFailedCount,1);
+ assert.equal(calls,0);
+}));
 test('shared jobs update matching callers only when another caller changes its DOI mid-flight',async()=>fixture(async c=>{
  const views:any=Object.create(Views.prototype);
  Object.assign(views,{disposed:false,panes:new Set(),importJobs:new Map()});

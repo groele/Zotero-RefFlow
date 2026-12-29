@@ -1,4 +1,5 @@
 import batchJournal from "./batchJournal";
+import { writableItem, writableLibrary } from "./importDestination";
 import Utils from "./utils";
 import {
   type BatchRecord,
@@ -9,6 +10,43 @@ import {
   validateBatchRecord,
   sameCollectionState
 } from "./batchOwnership";
+
+function requireEditable(libraryID: number, ...items: Zotero.Item[]) {
+  if (!writableLibrary(libraryID) || items.some(item => !writableItem(item, libraryID)))
+    throw new Error("The rollback item or library is no longer editable");
+}
+
+// The first ownership scan precedes asynchronous relation and membership saves.
+// Re-read all candidates synchronously just before trashing so a new child,
+// annotation or edit arriving during those saves also protects its owner.
+function protectedTrashList(record: BatchRecord, keys: Map<number, string>, retained: Set<number>): number[] {
+  const attachments = new Map(record.attachments.map(entry => [entry.id, entry]));
+  for (const [id, key] of keys) {
+    const item = Zotero.Items.get(id);
+    const attachment = attachments.get(id);
+    let changed = !item || item.key !== key || !writableItem(item, record.libraryID);
+    if (!changed && item) {
+      if (attachment) {
+        changed = !writableLibrary(record.libraryID, true) || !item.isAttachment() || item.parentID !== attachment.parentID ||
+          metadataFingerprint(item) !== attachment.metadata || (item.isFileAttachment() && item.getAnnotations().length > 0);
+      } else if (id === record.noteID) {
+        changed = !item.isNote() || item.parentID !== record.parentID || metadataFingerprint(item) !== record.noteState;
+      } else {
+        const state = record.states?.[id];
+        const collections = item.getCollections();
+        changed = !state || !item.isRegularItem() || metadataFingerprint(item) !== state.metadata ||
+          item.getNotes().length > 0 || item.relatedItems.some(key => !state.related.includes(key)) ||
+          collections.length !== state.collections.length || collections.some(col => !state.collections.includes(col)) ||
+          item.getAttachments().some(child => !keys.has(child) || attachments.get(child)?.parentID !== id);
+      }
+    }
+    if (changed) {
+      retained.add(id);
+      if (attachment && keys.has(attachment.parentID)) retained.add(attachment.parentID);
+    }
+  }
+  return [...keys.keys()].filter(id => !retained.has(id) && !retained.has(attachments.get(id)?.parentID ?? 0));
+}
 
 export class BatchRollback {
   private static _utils?: Utils;
@@ -135,7 +173,7 @@ export class BatchRollback {
   public static async rollback(parent: Zotero.Item, batchID: string, outcome: { retainedIDs: number[] }): Promise<number> {
     this.lastRollback = { retainedIDs: [] };
     if (!/^ref(?:nexus)?_batch_[A-Za-z0-9_]+$/.test(batchID)) return 0;
-    if (!(Zotero as any).Libraries.get(parent.libraryID)?.editable) throw new Error("This library is read-only");
+    requireEditable(parent.libraryID, parent);
     const touched = new Set<Zotero.Item>([parent]);
     try {
       return await this.transaction(parent.libraryID, async () => {
@@ -181,7 +219,7 @@ export class BatchRollback {
         retained.add(id);
       }
     }
-    const ids: number[] = [];
+    const candidates = new Map<number, string>();
     for (const id of [...record.createdIDs, record.noteID || 0, ...record.attachments.map(a => a.id)]) {
       if (!id || id === parent.id) continue;
       const item = await Zotero.Items.getAsync(id) as Zotero.Item;
@@ -192,13 +230,14 @@ export class BatchRollback {
       if (item.isNote() && (!record.noteState || metadataFingerprint(item) !== record.noteState)) retained.add(id);
       if (retained.has(id) || attachment && retained.has(attachment.parentID)) continue;
       if (attachment ? item.isAttachment() && item.parentID === attachment.parentID : (item.isNote() ? item.parentID === parent.id && item.getTags().some(tag => tag.tag === `refnexus:batch:${batchID}`) : record.createdIDs.includes(id))) {
-        ids.push(id);
+        candidates.set(id, item.key);
       }
     }
     for (const change of record.relations) {
       const item = await Zotero.Items.getAsync(change.id) as Zotero.Item;
       const origin = change.parentID && change.parentID !== parent.id ? await Zotero.Items.getAsync(change.parentID) as Zotero.Item : parent;
       if (!item || item.libraryID !== parent.libraryID || !origin || origin.libraryID !== parent.libraryID) continue;
+      requireEditable(record.libraryID, parent, origin, item);
       touched.add(item);
       touched.add(origin);
       const shared = journals.find(journal => needsRelation(journal.record, item.id, origin.id));
@@ -207,23 +246,27 @@ export class BatchRollback {
         const edge = shared.record.relations.find(edge => edge.id === item.id && (edge.parentID || shared.record.parentID) === origin.id);
         if (edge) { edge.parentAdded ||= change.parentAdded; edge.itemAdded ||= change.itemAdded; } else shared.record.relations.push({ ...change, parentID: origin.id });
         await this.storeRecord(shared.owner, shared.batchID, shared.record);
+        requireEditable(record.libraryID, parent, shared.owner);
         await shared.owner.save({ skipSelect: true });
         continue;
       }
       if (change.parentAdded) origin.removeRelatedItem(item);
       if (change.itemAdded) item.removeRelatedItem(origin);
       if (origin.id !== parent.id) await origin.save({ skipSelect: true });
+      requireEditable(record.libraryID, parent, item);
       await item.save({ skipSelect: true });
     }
     for (const change of record.memberships) {
       const item = await Zotero.Items.getAsync(change.id) as Zotero.Item;
       if (item && item.libraryID === parent.libraryID) {
+        requireEditable(record.libraryID, parent, item);
         touched.add(item);
         const shared = journals.find(journal => needsMembership(journal.record, item.id, change.collectionID));
         if (shared) {
           touched.add(shared.owner);
           if (!shared.record.memberships.some(row => row.id === item.id && row.collectionID === change.collectionID)) shared.record.memberships.push(change);
           await this.storeRecord(shared.owner, shared.batchID, shared.record);
+          requireEditable(record.libraryID, parent, shared.owner);
           await shared.owner.save({ skipSelect: true });
         } else {
           item.removeFromCollection(change.collectionID);
@@ -231,13 +274,17 @@ export class BatchRollback {
         }
       }
     }
+    requireEditable(record.libraryID, parent);
+    const ids = protectedTrashList(record, candidates, retained);
     if (ids.length) await Zotero.Items.trash(ids);
+    requireEditable(record.libraryID, parent);
     parent.setField("extra", String(parent.getField("extra") || "").split(/\r?\n/).filter(line => line !== `refnexus_batch_parent: ${batchID}` && line !== `ref_batch_parent: ${batchID}` && !line.startsWith(this.recordPrefix(batchID))).join("\n"));
     await parent.save({ skipSelect: true });
     batchJournal.remove(parent, batchID);
     if (record.collectionID) {
       const col = await Zotero.Collections.getAsync(record.collectionID) as Zotero.Collection;
       if (col && col.libraryID === parent.libraryID && sameCollectionState(col, record.collectionState) && !record.createdIDs.some(id => retained.has(id)) && !col.getChildItems(true, false).length && !col.hasChildCollections(true)) {
+        requireEditable(record.libraryID, parent);
         await col.erase();
       }
     }
@@ -257,6 +304,7 @@ export class BatchRollback {
     const ids = items.filter(item => item && item.id !== parent.id && item.libraryID === parent.libraryID && !item.deleted && item.isRegularItem() && String(item.getField("extra") || "").split(/\r?\n/).includes(this.marker(batchID))).map(item => item.id);
     outcome.retainedIDs = [...ids];
     this.lastRollback = { retainedIDs: ids };
+    requireEditable(parent.libraryID, parent);
     parent.setField("extra", String(parent.getField("extra") || "").split(/\r?\n/).filter(line => line !== `refnexus_batch_parent: ${batchID}` && line !== `ref_batch_parent: ${batchID}` && !line.startsWith(`import_collection_${batchID}:`) && !line.startsWith(`import_related_existing_${batchID}:`)).join("\n"));
     await parent.save({ skipSelect: true });
     this.utils.clearLibraryItemCache();
