@@ -6,7 +6,7 @@ import BatchImporter from "./batchImporter";
 import BatchResults from "./batchResults";
 import JournalStatus from "./journalStatus";
 import { ListIndices } from "./listIndices";
-import { referenceIdentity } from "./referenceIdentity";
+import { referenceFocusIndex, referenceIdentity } from "./referenceIdentity";
 import { cleanupSync } from "../utils/lifecycle";
 import { openReferenceCardMenu, type CardFilterMode } from "./referenceCardMenu";
 import { executeCardSettingsAction } from "./cardSettingsActions";
@@ -209,7 +209,7 @@ export default class ReferenceCards {
   public focusReference(target: ItemBaseInfo) {
     if (this.disposed || !this.refs.length) return;
     if (this.filterMode !== "all" || this.search.value.trim()) { this.filterMode = "all"; this.search.value = ""; this.filter(); }
-    const idx = this.refs.findIndex((r) => r === target || (target.number && r.number === target.number) || (target.title && r.title === target.title));
+    const idx = referenceFocusIndex(this.refs, target);
     if (idx < 0) return;
     const ref = this.refs[idx];
     this.selected.clear(); this.selected.add(ref); this.anchor = idx; this.updateSelection();

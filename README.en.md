@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.6.1** · Reduces index memory and preserves group edits during rollback. [v17.6.1](docs/releases/v17.6.1.md)
+> **Zotero RefFlow 17.6.2** · Local candidate fixing concurrent index updates and metadata merging. [v17.6.2](docs/releases/v17.6.2.md)
 
 # Zotero RefFlow
 
@@ -81,7 +81,7 @@ Configure six preference tabs under **Zotero → Settings → Zotero RefFlow**: 
 |---|---|
 | Current add-on version | 17.6.1 |
 | Declared Zotero range | `10.0` through `12.*` |
-| Verification | 473 automated tests, 14 architecture checks and 23 isolated Zotero 11.0 backup checks passed. The 360-line limit holds for all 121 source modules. |
+| Verification | 473 automated tests, 14 architecture checks and 23 isolated Zotero 11.0 backup checks passed. The 360-line limit holds for all 122 source modules. |
 
 ---
 
@@ -99,7 +99,7 @@ $env:REFFLOW_NO_PROMOTE = "1"
 npm run build-prod
 ```
 
-- [Dataflow and API Spec](docs/DATAFLOW-AND-API-SPEC.md) · [Release Notes (v17.6.1)](docs/releases/v17.6.1.md) · [v17.4.0 Notes](docs/releases/v17.4.0.md) · [Product Profile](docs/brand/PRODUCT.md) · [Release Tag Policy](docs/release-tag-policy.md)
+- [Dataflow and API Spec](docs/DATAFLOW-AND-API-SPEC.md) · [Release Notes (v17.6.2)](docs/releases/v17.6.2.md) · [v17.4.0 Notes](docs/releases/v17.4.0.md) · [Product Profile](docs/brand/PRODUCT.md) · [Release Tag Policy](docs/release-tag-policy.md)
 
 ---
 

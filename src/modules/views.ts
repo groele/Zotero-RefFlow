@@ -164,18 +164,12 @@ export default class Views {
     this.registerReferenceItemPane();
     this.unregisterReaderPopup = registerReaderCitationPopup(this);
     this.notifierID = Zotero.Notifier.registerObserver({
-      notify: (_event: any, _type: any, ids: any[], extra: any) => {
+      notify: (event: string, _type: any, ids: any[], extra: any) => {
         if (this.disposed) return;
-        const libraries = new Set<number>();
-        for (const id of ids || []) {
-          const item = Zotero.Items.get(Number(id));
-          const libraryID = item ? item.libraryID : Number(extra?.[id]?.libraryID);
-          if (libraryID) libraries.add(libraryID);
-          else this.unknownLibraryChange = true;
-        }
-        if (!ids?.length) this.unknownLibraryChange = true;
-        libraries.forEach((id) => this.changedLibraries.add(id));
-        this.utils.clearLibraryItemCache(this.unknownLibraryChange ? undefined : libraries);
+        const libraries = this.utils.applyLibraryChanges(event, ids, extra);
+        if (libraries?.size === 0) return;
+        if (!libraries) this.unknownLibraryChange = true;
+        libraries?.forEach((id) => this.changedLibraries.add(id));
         globalThis.clearTimeout(this.libraryTimer);
         this.libraryTimer = globalThis.setTimeout(() => {
           if (this.disposed) return;

@@ -5,6 +5,7 @@ import ReferenceParser from "./referenceParser";
 import CitationVerifier from "./verifier";
 import {workIdentity,selectLibraryMatch,getItemDOI} from './workIdentity';
 import LibraryMatchIndex from "./libraryIndex";
+import { updateLibraryIndex } from "./libraryChanges";
 
 interface LibrarySearch {
   libraryID: number;
@@ -29,9 +30,15 @@ class Utils {
   private itemFlights = new Map<string, Promise<Zotero.Item | undefined>>();
   private matchIndex = new LibraryMatchIndex();
 
-  public warmLibraryIndex(libraryID?: number): Promise<void> {
+  public async warmLibraryIndex(libraryID?: number): Promise<void> {
     const id = libraryID || this.resolveLibraryID();
-    return id ? this.matchIndex.warmLibrary(id) : Promise.resolve();
+    if (!id) return;
+    const generation = this.libraryGenerations.get(id);
+    const epoch = this.itemCacheGeneration;
+    await this.matchIndex.warmLibrary(id);
+    // Retry a concurrent edit once, but never revive a globally disposed cache.
+    if (epoch === this.itemCacheGeneration && generation !== this.libraryGenerations.get(id)
+        && !this.matchIndex.isWarmed(id)) await this.matchIndex.warmLibrary(id);
   }
 
   public findFastMatch(info: ItemBaseInfo, libraryID?: number): Zotero.Item | undefined {
@@ -48,8 +55,19 @@ class Utils {
     }
   }
 
+  public applyLibraryChanges(event: string, ids: number[], extra?: Record<number, { libraryID?: number }>) {
+    const changed = updateLibraryIndex(this.matchIndex, event, ids, extra);
+    if (!changed) this.clearLibraryItemCache();
+    else if (changed.size) this.invalidateLookups(changed);
+    return changed;
+  }
+
   public clearLibraryItemCache(libraryIDs?:Set<number>): void {
     this.matchIndex.clear(libraryIDs);
+    this.invalidateLookups(libraryIDs);
+  }
+
+  private invalidateLookups(libraryIDs?: Set<number>) {
     if(libraryIDs){
       for(const id of libraryIDs)this.libraryGenerations.set(id,(this.libraryGenerations.get(id)||0)+1);
       for(const key of this.itemCache.keys())if(libraryIDs.has(Number(key.split(':')[0])))this.itemCache.delete(key);

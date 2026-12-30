@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.6.1** · 减少大库索引占用，保护多人编辑后的条目与笔记。 [v17.6.1](docs/releases/v17.6.1.md)
+> **Zotero RefFlow 17.6.2** · 本地候选版，修复联动写入时的预匹配与来源字段合并。 [v17.6.2](docs/releases/v17.6.2.md)
 
 # Zotero RefFlow
 
@@ -89,7 +89,7 @@ Zotero RefFlow 面向深度文献调研与论文精读场景，为 **Zotero 10 ~
 |---|---|
 | 当前插件版本 | 17.6.1 |
 | 声明兼容的 Zotero 版本 | `10.0` 至 `12.*` |
-| 工程与质量验证 | 473 项自动化测试、14 项架构检查和 23 项 Zotero 11.0 隔离备份测试通过。全仓 121 个源码模块均不超过 360 行。 |
+| 工程与质量验证 | 473 项自动化测试、14 项架构检查和 23 项 Zotero 11.0 隔离备份测试通过。全仓 122 个源码模块均不超过 360 行。 |
 
 ---
 
@@ -107,7 +107,7 @@ $env:REFFLOW_NO_PROMOTE = "1"
 npm run build-prod
 ```
 
-- [数据源与接口规范](docs/DATAFLOW-AND-API-SPEC.md) · [最新版本说明 (v17.6.1)](docs/releases/v17.6.1.md) · [v17.4.0 说明](docs/releases/v17.4.0.md) · [产品档案](docs/brand/PRODUCT.md) · [发布标签规范](docs/release-tag-policy.md)
+- [数据源与接口规范](docs/DATAFLOW-AND-API-SPEC.md) · [最新版本说明 (v17.6.2)](docs/releases/v17.6.2.md) · [v17.4.0 说明](docs/releases/v17.4.0.md) · [产品档案](docs/brand/PRODUCT.md) · [发布标签规范](docs/release-tag-policy.md)
 
 ---
 

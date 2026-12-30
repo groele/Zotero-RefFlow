@@ -2,7 +2,7 @@ import {isFresh, markFresh} from "./cachePolicy";
 import Utils from "./utils";
 import { config } from "../../package.json";
 import Requests from "./requests";
-import OpenAlexProvider from "./openalex";
+import OpenAlexProvider, { type OpenAlexWorkSummary } from "./openalex";
 import RetractionChecker from "./retraction";
 import CitationVerifier from "./verifier";
 import PublisherReferences from "./publisherReferences";
@@ -107,7 +107,7 @@ class API {
     }
 
     // 2. 批量水合 OpenAlex 引文 (Batch Hydration)
-    let openalexHydrated: any[] = [];
+    let openalexHydrated: OpenAlexWorkSummary[] = [];
     if (openalexWork && openalexWork.referencedWorks && openalexWork.referencedWorks.length > 0) {
       try {
         const ids=openalexWork.referencedWorks;
@@ -123,10 +123,12 @@ class API {
     // were part of the same ordered reference list.
     if (references.length === 0 && openalexHydrated.length > 0) {
       // OpenAlex graph order is a provider order, not printed citation numbering.
-      references = openalexHydrated.map((oa, idx) => ({
+      references = openalexHydrated.map(oa => ({
         title: oa.title,
         authors: oa.authors,
         year: oa.year,
+        publicationVenue: oa.venue,
+        citationCount: oa.citationCount,
         type: "journalArticle",
         text: `${(oa.authors || []).join(", ")} (${oa.year || "n.d."}). ${oa.title}. ${oa.venue || ""}`,
         identifiers: oa.doi ? { DOI: oa.doi } : {},
@@ -138,7 +140,7 @@ class API {
         retraction: oa.isRetracted ? { isRetracted: true, reason: "Retracted work flagged by OpenAlex" } : undefined
       }));
     } else if (openalexHydrated.length > 0) {
-      const byDOI=new Map<string,any>(),byTitle=new Map<string,any[]>();
+      const byDOI=new Map<string,OpenAlexWorkSummary>(),byTitle=new Map<string,OpenAlexWorkSummary[]>();
       for(const work of openalexHydrated){
         const doi=CitationVerifier.normalizeDOI(work.doi);if(doi&&!byDOI.has(doi))byDOI.set(doi,work);
         const title=CitationVerifier.cleanTitle(work.title);if(title){const group=byTitle.get(title)||[];group.push(work);byTitle.set(title,group);}
@@ -174,8 +176,8 @@ class API {
             ref.authors = match.authors;
           }
           if (!ref.year && match.year) ref.year = String(match.year);
-          if (!ref.publicationVenue && match.publicationVenue) ref.publicationVenue = match.publicationVenue;
-          if ((ref as any).citationCount === undefined && Number.isFinite(match.citedByCount)) (ref as any).citationCount = match.citedByCount;
+          if (!ref.publicationVenue && match.venue) ref.publicationVenue = match.venue;
+          if (ref.citationCount === undefined && Number.isFinite(match.citationCount)) ref.citationCount = match.citationCount;
           ref.isOA = match.isOA;
           ref.oaUrl = match.oaUrl;
           if (match.isRetracted) {

@@ -55,7 +55,8 @@ export function createReferenceCardRow(
   row.className = "reference-item";
   row.tabIndex = 0;
   row.setAttribute("role", "option");
-  row.setAttribute("aria-selected", "false");
+  row.classList.toggle("selected", ctx.selected.has(ref));
+  row.setAttribute("aria-selected", String(ctx.selected.has(ref)));
   (row as any).reference = ref;
   if (ctx.virtual) {
     Object.assign(row.style, {

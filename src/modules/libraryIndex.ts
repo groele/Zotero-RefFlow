@@ -108,7 +108,7 @@ export class LibraryMatchIndex {
     if (titleKey) addKey(index.byTitle, titleKey, entry);
   }
 
-  public recordMatch(item: Zotero.Item, libraryID: number): void {
+  public recordMatch(item: Zotero.Item, libraryID: number, retain = true): void {
     if (!usable(item, libraryID)) return;
     this.recordRow(
       libraryID,
@@ -116,7 +116,7 @@ export class LibraryMatchIndex {
       item.getField("DOI") as string,
       item.getField("extra") as string,
       item.getField("title") as string,
-      item,
+      retain ? item : undefined,
     );
   }
 

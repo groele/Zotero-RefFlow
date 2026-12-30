@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.6.1** · 减少大库索引占用，保护多人编辑后的条目与笔记。 [v17.6.1](docs/releases/v17.6.1.md)
+> **Zotero RefFlow 17.6.2** · 本地候选版，修复联动写入时的预匹配与来源字段合并。 [v17.6.2](docs/releases/v17.6.2.md)
 
 [简体中文](README.md) · [English](README.en.md)
 

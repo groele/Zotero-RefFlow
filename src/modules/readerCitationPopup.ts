@@ -4,6 +4,7 @@ import type Views from "./views";
 import { matchSelectionToReferences } from "./citationContext";
 import { readPaneCachedReferences } from "./referenceSourceFetchers";
 import { formatReferenceNumber } from "./referenceCardBadges";
+import { referenceFocusIndex } from "./referenceIdentity";
 import { importSummaryText, importErrorText } from "./importErrors";
 
 import { readerContext, readerWindow } from "./libraryView";
@@ -69,11 +70,8 @@ function focusReferenceInSidebar(views: Views, parent: Zotero.Item, ref: ItemBas
     cards.focusReference(ref);
     return;
   }
-  const num = ref.number ? String(ref.number) : "";
   const rows = Array.from(body.querySelectorAll(".reference-item")) as unknown as HTMLElement[];
-  const row = rows.find(
-    (el) => el && ((el as any).reference === ref || (num && el.dataset?.referenceNumber === num) || (ref.title && (el as any).reference?.title === ref.title)),
-  );
+  const row = rows[referenceFocusIndex(rows.map(el => (el as any).reference), ref)];
   if (row) {
     row.scrollIntoView({ block: "center", behavior: "smooth" });
     row.focus({ preventScroll: true });

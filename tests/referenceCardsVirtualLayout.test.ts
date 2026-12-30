@@ -2,6 +2,7 @@ import "./setup";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import ReferenceCards from "../src/modules/referenceCards";
+import { referenceFocusIndex } from "../src/modules/referenceIdentity";
 import { measureAverageRowHeight, remountVirtualWindow } from "../src/modules/referenceCardsVirtual";
 
 function mockEl(tag: string) {
@@ -151,6 +152,37 @@ test("virtual mode (>200 refs) keeps natural compact card heights with no fixed 
 
     cards.dispose();
   });
+});
+
+test("a duplicated title cannot intercept an exact or cached citation focus", async () => {
+  await withMockGlobals(async () => {
+    const doc = mockDoc(), body = doc.createElement("div"), search = doc.createElement("input");
+    body.setAttribute("data-refflow-item-id", "1");
+    body._label = doc.createElement("label");
+    search.value = "";
+    const views: any = { utils: { searchLibraryItem: async () => undefined, API: { retractionChecker: { checkLocal: () => undefined } } } };
+    const cards = new ReferenceCards(views, body, doc.createElement("div"), search);
+    const refs = Array.from({ length: 255 }, (_, i) => ({
+      title: "Duplicate title", authors: ["Smith"], number: i + 1, identifiers: { DOI: "10.5555/ref-" + i },
+    })) as ItemBaseInfo[];
+    await cards.render(refs, () => true);
+    for (const target of [refs[254], { ...refs[0] }]) {
+      cards.focusReference(target);
+      const rows = (cards as any).rows.filter((r: HTMLElement) => r.classList.contains("selected"));
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].reference.identifiers.DOI, target.identifiers.DOI);
+      assert.equal(rows[0].getAttribute("aria-selected"), "true");
+    }
+    cards.dispose();
+  });
+});
+
+test("citation focus rejects conflicting IDs and ambiguous cached entries", () => {
+  const common = { title: "Duplicate title", authors: [], identifiers: { DOI: "10.5555/existing" } };
+  const refs = [{ ...common, number: 1 }, { ...common, number: 2 }] as ItemBaseInfo[];
+  assert.equal(referenceFocusIndex(refs, { ...refs[1] }), 1);
+  assert.equal(referenceFocusIndex(refs, { ...refs[1], identifiers: { DOI: "10.5555/foreign" } }), -1);
+  assert.equal(referenceFocusIndex(refs, { ...refs[1], number: undefined }), -1);
 });
 
 test("compact and zoomed rows use their actual height, including fractions of a pixel", () => {

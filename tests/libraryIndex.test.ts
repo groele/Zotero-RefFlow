@@ -38,6 +38,61 @@ function makeLibItem(opts: {
   } as unknown as Zotero.Item;
 }
 
+test("UI redraws preserve the index, item notifications move single rows and invalidate cached misses", async () => {
+  const z = Zotero as any, saved = { DB: z.DB, Items: z.Items };
+  const utils = new Utils(), idx = (utils as any).matchIndex;
+  const item = makeLibItem({ id: 7, title: "A warm library", doi: "10.5555/alpha" });
+  const old = { identifiers: { DOI: "10.5555/alpha" } } as any;
+  const next = { identifiers: { DOI: "10.5555/beta" } } as any;
+  let reads = 0;
+  z.DB = { queryAsync: async () => { reads++; return []; } };
+  z.Items = { get: (id: number) => id === 7 ? item : undefined };
+  try {
+    await utils.warmLibraryIndex(1);
+    (utils as any).itemCache.set("1:missing", null);
+    utils.applyLibraryChanges("redraw", [7], {});
+    assert.equal((utils as any).itemCache.size, 1);
+    utils.applyLibraryChanges("add", [7], {});
+    assert.equal((utils as any).itemCache.size, 0);
+    assert.equal(utils.findFastMatch(old, 1), item);
+    item.setField("DOI", "10.5555/beta");
+    utils.applyLibraryChanges("modify", [7], {});
+    assert.equal(utils.findFastMatch(old, 1), undefined);
+    assert.equal(utils.findFastMatch(next, 1), item);
+    utils.applyLibraryChanges("trash", [7], {});
+    assert.equal(utils.findFastMatch(next, 1), undefined);
+    utils.applyLibraryChanges("modify", [7], {});
+    utils.applyLibraryChanges("redraw", [7], {});
+    utils.applyLibraryChanges("restore", [7], {});
+    assert.equal(idx.isWarmed(1), true);
+    assert.equal(utils.findFastMatch(next, 1), item);
+    utils.applyLibraryChanges("delete", [7], { 7: { libraryID: 1 } });
+    assert.equal(utils.findFastMatch(next, 1), undefined);
+    await utils.warmLibraryIndex(1);
+    assert.equal(reads, 1);
+    utils.applyLibraryChanges("modify", [8], { 8: { libraryID: 1 } });
+    assert.equal(idx.isWarmed(1), false);
+  } finally { Object.assign(z, saved); utils.API.requests.dispose(); }
+});
+
+test("a mutation during the first preload triggers one new read, with no stale hit", async () => {
+  const z = Zotero as any, saved = { DB: z.DB, Items: z.Items };
+  const utils = new Utils(), gate = Promise.withResolvers<any[]>();
+  const item = makeLibItem({ id: 1, title: "Changed item", doi: "10.5555/current" });
+  let reads = 0;
+  z.DB = { queryAsync: async () => ++reads === 1 ? gate.promise : [{ itemID: 1, doi: "10.5555/current" }] };
+  z.Items = { get: () => item };
+  try {
+    const job = utils.warmLibraryIndex(1);
+    utils.applyLibraryChanges("modify", [1], {});
+    gate.resolve([{ itemID: 1, doi: "10.5555/stale" }]);
+    await job;
+    assert.equal(reads, 2);
+    assert.equal(utils.findFastMatch({ identifiers: { DOI: "10.5555/current" } } as any, 1), item);
+    assert.equal(utils.findFastMatch({ identifiers: { DOI: "10.5555/stale" } } as any, 1), undefined);
+  } finally { Object.assign(z, saved); utils.API.requests.dispose(); }
+});
+
 test("cleared warmups cannot revive old keys and failed reads remain retryable", async () => {
   const z = Zotero as any, saved = { DB: z.DB, Items: z.Items };
   const idx = new LibraryMatchIndex(), gate = Promise.withResolvers<any[]>();

@@ -4,6 +4,32 @@ import assert from "node:assert";
 import API from "../src/modules/api";
 
 describe("API reference provider ordering", () => {
+  for (const merge of [true, false]) test("keeps hydrated OpenAlex venue and citation counts " +
+    (merge ? "when enriching Crossref" : "as the primary list"), async () => {
+    const api = new API({ identifiers2URL: () => undefined } as any);
+    const doi = "10.5555/fixture-parent";
+    const works = [37, 0].map((count, index) => ({
+      id: "https://openalex.org/W" + (index + 1), doi: "10.5555/ref-" + index, title: "Paper " + index,
+      primary_location: { source: { display_name: "Hydrated journal" } }, cited_by_count: count,
+    }));
+    api.requests.get = async url => {
+      if (url.includes("api.crossref.org")) return merge ? { message: {
+        DOI: doi, reference: works.map((work, index) => ({
+          DOI: work.doi, "article-title": work.title, "journal-title": index ? "Original journal" : undefined,
+        })),
+      }} : undefined;
+      if (url.includes("works/doi:")) return { id: "W42", doi, referenced_works: works.map(row => row.id) };
+      if (url.includes("works?filter=")) return { results: [...works].reverse() };
+      return undefined;
+    };
+    try {
+      const result = await api.getDOIInfoByCrossref(doi);
+      assert.deepEqual(result?.references?.map(row => row.publicationVenue), [
+        "Hydrated journal", merge ? "Original journal" : "Hydrated journal",
+      ]);
+      assert.deepEqual(result?.references?.map(row => row.citationCount), [37, 0]);
+    } finally { api.requests.dispose(); api.publisherReferences.dispose(); }
+  });
   test("Semantic Scholar is attempted when both primary indexes have no parent record",async()=>{
     const api=new API({} as any);(api.requests as any).get=async()=>undefined;(api.openAlex as any).getWorkByDOI=async()=>undefined;
     (api as any).getDOIReferenceListBySemanticScholar=async()=>({source:'SemanticScholar',references:[{title:'Independent fallback reference',text:'Independent fallback reference',authors:[],identifiers:{},sources:['SemanticScholar']}]});
