@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.6.2** · Local candidate fixing concurrent index updates and metadata merging. [v17.6.2](docs/releases/v17.6.2.md)
+> **Zotero RefFlow 17.6.2** · Release fixing concurrent index updates and metadata merging. [v17.6.2](docs/releases/v17.6.2.md)
 
 # Zotero RefFlow
 
@@ -8,7 +8,7 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Release](https://img.shields.io/badge/version-17.6.1-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.6.1) · [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-245ac7?style=flat-square)](https://www.zotero.org/) · [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-475569?style=flat-square)](LICENSE) · [Download XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.6.1/zotero-refflow.xpi) · [Report an issue](https://github.com/groele/Zotero-RefFlow/issues)
+[![Release](https://img.shields.io/badge/version-17.6.2-245ac7?style=flat-square)](https://github.com/groele/Zotero-RefFlow/releases/tag/v17.6.2) · [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-245ac7?style=flat-square)](https://www.zotero.org/) · [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-475569?style=flat-square)](LICENSE) · [Download XPI](https://github.com/groele/Zotero-RefFlow/releases/download/v17.6.2/zotero-refflow.xpi) · [Report an issue](https://github.com/groele/Zotero-RefFlow/issues)
 
 [Key Features](#features) · [Installation & Quick Start](#installation) · [Search Predicates](#search) · [Settings & Sources](#settings) · [Compatibility & Validation](#compatibility) · [Development](#development) · [Zotero Flow Series](#series) · [License & Attribution](#license)
 
@@ -36,7 +36,7 @@ Built for **Zotero 10 – 12**, Zotero RefFlow provides provenance-preserving di
 
 ## Installation & Quick Start
 
-1. Download [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.6.1/zotero-refflow.xpi) for version **17.6.1**. Choose the XPI file from the release assets.
+1. Download [zotero-refflow.xpi](https://github.com/groele/Zotero-RefFlow/releases/download/v17.6.2/zotero-refflow.xpi) for version **17.6.2**. Choose the XPI file from the release assets.
 2. In Zotero, open **Tools → Add-ons**, click the gear menu, and choose **Install Add-on From File**.
 3. Select the `.xpi` file and restart Zotero when prompted.
 
@@ -79,9 +79,9 @@ Configure six preference tabs under **Zotero → Settings → Zotero RefFlow**: 
 
 | Item | Scope |
 |---|---|
-| Current add-on version | 17.6.1 |
+| Current add-on version | 17.6.2 |
 | Declared Zotero range | `10.0` through `12.*` |
-| Verification | 473 automated tests, 14 architecture checks and 23 isolated Zotero 11.0 backup checks passed. The 360-line limit holds for all 122 source modules. |
+| Verification | 473 automated tests, 14 architecture checks and 23 isolated Zotero 11.0 backup checks passed. The 360-line limit holds for all 123 source modules. |
 
 ---
 

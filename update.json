@@ -3,16 +3,16 @@
     "refflow@groele.github.io": {
       "updates": [
         {
-          "version": "17.6.1",
-          "update_link": "https://github.com/groele/Zotero-RefFlow/releases/download/v17.6.1/zotero-refflow.xpi",
+          "version": "17.6.2",
+          "update_link": "https://github.com/groele/Zotero-RefFlow/releases/download/v17.6.2/zotero-refflow.xpi",
           "applications": {
             "zotero": {
               "strict_min_version": "10.0",
               "strict_max_version": "12.*"
             }
           },
-          "update_hash": "sha512:3d087bf1b2fb24652b2731dc36b81df6efcd02464f146ba1c077e73ac8277adb0c0cd88e61e4969881d135b2047bfaec917e9c0504dc1c6d153fcbde4df22cdb",
-          "update_info_url": "https://github.com/groele/Zotero-RefFlow/releases/tag/v17.6.1"
+          "update_hash": "sha512:d1c1229b04a335b46a7d9665f0918dea3ed3296a8cffdee13415665f83543c8e784ef146610e99d112ea6c64dcf33c65dbc7f7b75be437a5a2f443858e0a8eb9",
+          "update_info_url": "https://github.com/groele/Zotero-RefFlow/releases/tag/v17.6.2"
         }
       ]
     }

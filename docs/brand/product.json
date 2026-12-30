@@ -17,7 +17,7 @@
   "repository": "https://github.com/groele/Zotero-RefFlow",
   "addonID": "refflow@groele.github.io",
   "version": "17.6.2",
-  "releaseStatus": "unreleased",
+  "releaseStatus": "released",
   "license": "AGPL-3.0-or-later",
   "releaseTag": "v17.6.2",
   "releaseNotesURL": "https://github.com/groele/Zotero-RefFlow/blob/main/docs/releases/v17.6.2.md"
