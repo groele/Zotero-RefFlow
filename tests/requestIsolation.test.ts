@@ -3,6 +3,42 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import Requests from "../src/modules/requests";
 import { markFresh } from "../src/modules/cachePolicy";
+import { requestAttempt } from "../src/modules/requestAttempt";
+
+test("a cancelled attempt does not start a native request or report a timeout", async () => {
+  const original = Zotero.HTTP.request;
+  let calls = 0;
+  Zotero.HTTP.request = (async () => { calls++; return { status: 200 }; }) as any;
+  try {
+    const c = new AbortController();
+    c.abort();
+    await assert.rejects(requestAttempt("GET", "https://abort.fixture/", {}, 100, c.signal, () => assert.fail()), { name: "AbortError" });
+    assert.equal(calls, 0);
+  } finally { Zotero.HTTP.request = original; }
+});
+
+for (const mode of ["query", "cookie"]) {
+  test(mode + " cooldown applies only to the same credential across paths", async () => {
+    const original = Zotero.HTTP.request;
+    const client = new Requests({ budgetMs: 300 });
+    let calls = 0;
+    Zotero.HTTP.request = (async () => ++calls === 1
+      ? { status: 429, getResponseHeader: () => "90" }
+      : { status: 200, response: "ok" }) as any;
+    const get = (path: string, credential: string) => client.get("https://" + mode + ".fixture/" + path
+      + (mode === "query" ? "?api_key=" + credential : ""), "json",
+      mode === "cookie" ? { Cookie: "account=" + credential } : {});
+    try {
+      await get("one", "test-a");
+      assert.equal(await get("two", "test-a"), undefined);
+      assert.equal(calls, 1);
+      assert.doesNotMatch(JSON.stringify(client.lastFailure), /test-a/);
+      assert.equal(await get("three", "test-b"), "ok");
+      assert.equal(await client.get("https://" + mode + ".fixture/public"), "ok");
+      assert.equal(calls, 3);
+    } finally { client.dispose(); Zotero.HTTP.request = original; }
+  });
+}
 
 for (const method of ["get", "post"] as const) {
   test(method + " refresh isolates an older flight but coalesces simultaneous refreshes", async () => {

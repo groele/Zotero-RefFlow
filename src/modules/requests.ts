@@ -128,10 +128,18 @@ export default class Requests {
   }
 
   /** Cooldowns are scoped to the origin and credential, not individual URLs. */
-  private throttleKey(url:string,headers:Record<string,string>={}):string {
-    const credentials=Object.entries(headers).filter(([key])=>/^(authorization|x-api-key|token)$/i.test(key))
-      .map(([key,value])=>[key.toLowerCase(),value]).sort();
-    return JSON.stringify([new URL(url).origin,credentials]);
+  private requestScope(url: string, headers: Record<string, string>) {
+    const parsed = new URL(url);
+    const credentials = Object.entries(headers)
+      .filter(([name]) => /^(authorization|x-api-key|token|cookie)$/i.test(name))
+      .map(([name, value]) => ["header", name.toLowerCase(), value]);
+    parsed.searchParams.forEach((value, name) => {
+      if (/^(api_?key|token|secretkey|access_token)$/i.test(name))
+        credentials.push(["query", name.toLowerCase(), value]);
+    });
+    // Only the origin and privacy flag may reach the cross-plugin scheduler.
+    const endpoint = parsed.origin;
+    return { endpoint, privateRequest: credentials.length > 0, key: JSON.stringify([endpoint, credentials.sort()]) };
   }
 
   private coolingDown(key:string,url:string):boolean {
@@ -210,12 +218,9 @@ export default class Requests {
 
   private async executeWithRetry(
     method: "GET" | "POST", url: string, options: TransportOptions,
-    signal: AbortSignal, maxRetries: number,
+    signal: AbortSignal, maxRetries: number, scope: ReturnType<Requests["requestScope"]>,
   ): Promise<any> {
-    const key = this.throttleKey(url, options.headers);
-    const endpoint = new URL(url).origin;
-    const privateRequest = Object.keys(options.headers ?? {}).some(k => /^(authorization|x-api-key|token|cookie)$/i.test(k))
-      || /[?&](api_?key|token|secretkey|access_token)=/i.test(url);
+    const { key, endpoint, privateRequest } = scope;
     const deadline = Date.now() + this.options.budgetMs;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       const backoff = this.options.retryDelayMs * 2 ** attempt;
@@ -289,9 +294,10 @@ export default class Requests {
       return cached;
     }
     const mergedHeaders = Object.assign({}, this.defaultHeaders, headers);
-    if(this.disposed||this.coolingDown(this.throttleKey(url,mergedHeaders),url))return undefined;
+    const scope = this.requestScope(url, mergedHeaders);
+    if (this.disposed || this.coolingDown(scope.key, url)) return undefined;
     return this.shared(cacheKey, true, signal, transportSignal =>
-      this.executeWithRetry("GET", url, { responseType, headers: mergedHeaders }, transportSignal, 2));
+      this.executeWithRetry("GET", url, { responseType, headers: mergedHeaders }, transportSignal, 2, scope));
   }
 
   /**
@@ -311,9 +317,10 @@ export default class Requests {
     if (cached !== undefined) {
       return cached;
     }
-    if(this.disposed||this.coolingDown(this.throttleKey(url,mergedHeaders),url))return undefined;
+    const scope = this.requestScope(url, mergedHeaders);
+    if (this.disposed || this.coolingDown(scope.key, url)) return undefined;
     return this.shared(cacheKey, cacheable, signal, transportSignal =>
-      this.executeWithRetry("POST", url, { responseType, headers: mergedHeaders, body: payload }, transportSignal, 0));
+      this.executeWithRetry("POST", url, { responseType, headers: mergedHeaders, body: payload }, transportSignal, 0, scope));
   }
 
   /**

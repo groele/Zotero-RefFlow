@@ -23,6 +23,11 @@ export async function requestAttempt(
   method: "GET" | "POST", url: string, options: TransportOptions, timeout: number,
   signal: AbortSignal, onTimeout: () => void,
 ) {
+  if (signal.aborted) {
+    const error = new Error("Request cancelled");
+    error.name = "AbortError";
+    throw error;
+  }
   let cancel: (() => void) | undefined;
   let stopped = false;
   let timer: ReturnType<typeof globalThis.setTimeout> | undefined;

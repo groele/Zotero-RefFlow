@@ -1,4 +1,4 @@
-> **Zotero RefFlow 17.6.2** · 修复联动写入时的预匹配与来源字段合并。 [v17.6.2](docs/releases/v17.6.2.md)
+> **Zotero RefFlow 17.6.3** · 隔离不同账户的限流等待，取消后不再发起请求。 [v17.6.3](docs/releases/v17.6.3.md)
 
 [简体中文](README.md) · [English](README.en.md)
 
